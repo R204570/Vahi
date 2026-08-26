@@ -1,0 +1,86 @@
+# Vahi — open issues
+
+The running list of known gaps, carried between work sessions. Each session:
+**fix what is open here, then do the new task, then update this file.**
+
+Entries are honest about status. "Built but not wired" means the code exists and
+is tested but nothing calls it — which is worse than absent, because it looks
+like a control that is present.
+
+Legend — **P1** blocks a release · **P2** must land before real customer data ·
+**P3** correctness or hygiene · **P4** nice to have.
+
+Last reviewed: 2026-08-26 (session 2) · 20 routes · 63 tests · 33 HTTP checks ·
+11 invariant checks · 9 RLS checks — all green.
+
+---
+
+## Open
+
+### Security — built but not wired
+
+These are the dangerous ones. The machinery exists and passes its own tests, so
+a reader would reasonably assume the control is active. It is not.
+
+| # | P | Issue |
+|---|---|---|
+| S8 | **P2** | **`companies.pan` is still stored in the clear.** S1 sealed the user secrets and the party PAN, but the company PAN is only ever written by the onboarding schema, which does not yet persist it at all. Seal it when the onboarding form starts capturing it. |
+| S4 | **P2** | **CSRF is half-implemented.** The `vahi_csrf` cookie is issued but never verified. SEC-3.5 wants double-submit on cookie-authenticated mutations. **Fix:** a guard comparing `X-CSRF-Token` against the cookie on every non-GET when auth came from a cookie rather than a bearer token. |
+| S5 | **P2** | **No rate limiting anywhere.** `CachePort.increment` exists for it; nothing calls it. TR-5.7 wants per (tenant, user, endpoint class) limits with `RateLimit-*` headers; SEC-5.10 wants per-tenant caps on document creation, exports and invites. Login is currently unthrottled beyond per-account lockout, so credential stuffing across many accounts is unimpeded. |
+| S6 | **P2** | **Maker–checker is not implemented.** SEC-2.5 — documents above a company-configured value need approval by a different user, and self-approval must be impossible. `vouchers.approved_by/approved_at` and the `pending_approval` status exist; nothing sets them. |
+| S7 | **P2** | **Practice authorisations are unused.** The table and the `actingAs` field on `Principal` exist; no grant flow, no enforcement, no 60-second revocation (SEC-2.8). The CA console depends on this. |
+
+### Correctness
+
+| # | P | Issue |
+|---|---|---|
+| C2 | **P2** | **No idempotency.** TR-5.3 — every mutating endpoint must accept `Idempotency-Key` and replay the original response within 24 h. The `idempotency_records` table exists and `Idempotency-Key` is in the CORS allow-list; no interceptor reads it. A retried invoice POST currently posts twice. |
+| C3 | **P3** | **`InvoiceController.list` passes `query.status` straight into Prisma as `never`.** Unvalidated input reaching the query layer. It is not injectable (Prisma parameterises), but an unknown value throws a 500 instead of a 422. Validate against `voucherStatusSchema`. |
+| C4 | **P3** | **`Money.allocate` can drop remainder.** The distribution loop runs at most `shares.length` times; if the remainder exceeds one unit per share it silently keeps the rest. Cannot occur with current callers (a two-way CGST/SGST split), so it is latent rather than live. Add a guard and a property test. |
+| C5 | **P3** | **Draft invoices cannot be edited or posted.** `saveDraft` writes a draft; there is no `PATCH /invoices/:id` and no `POST /invoices/:id/post`. The `?post=false` path is therefore a dead end. |
+| C6 | **P3** | **`Branch.gstinId` has no Prisma relation.** The FK exists in SQL; `schema.prisma` declares the column as a bare UUID, so the relation is invisible to the client. Drift the drift-check will not catch, because Prisma sees a valid column. |
+
+### Infrastructure and process
+
+| # | P | Issue |
+|---|---|---|
+| I1 | **P2** | **No outbox consumers.** `OutboxRelay.on()` is never called, so every event is written, drained and discarded. Nothing reacts to `VoucherPosted`. The relay works — proven by the event appearing in the same transaction — but the read side, notifications and e-invoicing all depend on handlers that do not exist yet. |
+| I2 | **P2** | **No OpenAPI document.** TR-5.2 requires OpenAPI 3.1 generated from the Zod schemas, never hand-written. `@nestjs/swagger` is installed and unused. |
+| I3 | **P2** | **Tests write to the development database.** *(Bit us this session: a fixed phone number in a crypto test matched the user a previous run had created.)* `posting.e2e.spec.ts` and the two SQL suites all run against `vahi`. A developer's data and the test fixtures share a database, and `db:reset` destroys both. Needs a separate `vahi_test` and a `NODE_ENV=test` datasource. |
+| I4 | **P3** | **`verify-rls.sql` leaves artefacts.** It creates `rls_fixture` and `rls_results` as permanent tables in `public` and grants on them. Should be `TEMP`, but temp tables do not survive `SET ROLE`, so it needs a different shape — perhaps a dedicated `verification` schema dropped at the end. |
+| I5 | **P3** | **No CI configuration.** `npm run gate` exists and passes; nothing runs it automatically. The modularity acceptance tests (MOD-1…MOD-7) are only partly represented — MOD-1 (disable each module in turn) and MOD-7 (adapter swap) have no test at all. |
+| I6 | **P3** | **`npm run smoke` is not in `npm run gate`.** It needs a running server, so it cannot simply be appended; it needs a start/wait/stop wrapper. |
+| I7 | **P4** | **Health check is shallow.** It queries the database but reports nothing about queue depth, outbox backlog or dead-lettered jobs — the things that actually indicate trouble. |
+| I8 | **P4** | **`FilesystemStorageAdapter.signedUrl` points at `/api/v1/documents/download`, which does not exist.** Signed URLs are generated and unusable until the documents module lands. |
+
+### Known environment constraints
+
+| # | Note |
+|---|---|
+| E1 | **`tsx` cannot run the API.** esbuild does not emit decorator metadata, so NestJS DI fails at boot. Use `nest start` or `nest build` + `node dist/main.js`. Documented in the README; recorded here so nobody "fixes" the dev script back to tsx. |
+| E2 | **Dual-package hazard between `@vahi/contracts` (ESM) and the API (CJS).** Already bit us once — `instanceof ZodError` failed across the boundary and turned every validation error into a 500. Fixed structurally in `ProblemFilter`. **Any future `instanceof` against a class from `@vahi/contracts` will fail the same way.** Prefer structural checks, or make the API ESM. |
+| E3 | **A new voucher kind needs an `ALTER TYPE … ADD VALUE` migration plus a client regeneration**, because `voucher_kind` is a PostgreSQL enum (TR-6.5). The posting engine still needs no change, which is what TR-3.2.2 actually requires — but "one registration line and nothing else" is not literally true at the persistence layer. Revisit if voucher kinds should become a reference table. |
+
+---
+
+## Fixed
+
+| Session | Issue |
+|---|---|
+| 2026-08-26 (2) | **Field-level encryption was never applied** (S1). TOTP secrets, phone numbers and party PANs were stored in plaintext despite `FieldCrypto` existing and passing its own tests — the machinery was there and nothing called it. Replaced with `ProtectedFields`, whose methods are named after the field (`sealTotpSecret`) rather than the operation, so the correct key scope and blind index come along with it. Verified by reading raw columns back, not by testing the cipher. |
+| 2026-08-26 (2) | **Blind indexes were never populated** (S2). `pan_bidx` / `phone_bidx` now written on every seal, scoped per tenant so two tenants holding the same PAN produce different indexes. |
+| 2026-08-26 (2) | **The audit log chained almost nothing** (S3). Only authorisation denials were recorded; SEC-7.1 wants every mutation. Now an interceptor keyed off the `@RequirePermission` metadata every route already declares, so a new endpoint is audited the moment it exists. Auth events write their own records because they precede a principal. |
+| 2026-08-26 (2) | **Party codes were derived from `COUNT(*)`** (C1) — colliding under concurrency and reusing codes after archival, which puts a duplicate code on a printed document. Replaced with `masters.allocate_code`, a row lock inside the caller's transaction, the same mechanism invoice numbering uses. |
+| 2026-08-26 (2) | **Enabling MFA logged the user straight out.** `confirmMfaEnrolment` revoked every session for the user, including the one doing the enrolling — so the moment someone turned on their second factor they were signed out, and the natural reaction is to turn it back off. SEC-1.9 says terminate *other* sessions. Found by the new MFA smoke check, not by a unit test. |
+| 2026-08-26 (2) | The audit interceptor **double-recorded auth events** — once explicitly, once with a useless generated name (`post:/api/v1/auth/register`). Caught by reading the audit table after a smoke run rather than by a test. It now records only routes that declare a permission. |
+| 2026-08-26 | Validation errors returned **500 with the raw Zod issue list in the body** — dual-package hazard made `instanceof ZodError` fail across the ESM/CJS boundary. Now detected structurally. |
+| 2026-08-26 | The **breached-password corpus was unreachable**: every entry was shorter than the 12-character minimum, so the check could never fire. Replaced with long-but-trivial patterns; 13 tests, all ≥12 characters. |
+| 2026-08-26 | **`verify_audit_chain` reported a false break** when called with a watermark — it started with a null predecessor instead of seeding from the row at `p_from`. Would have raised a false P1 on every incremental nightly run. Migration `0005`. |
+| 2026-08-26 | **`no-role-checks` false positive** on `party.role === 'supplier'` (domain data, not authorisation). Rule narrowed to principal-like objects and known role keys; verified against a fixture. |
+| 2026-08-26 | **`InvoiceController` was never registered** in `BillingModule`, so every invoice route 404'd. |
+| 2026-08-26 | A stale `.tsbuildinfo` made **`nest build` emit nothing while exiting 0**. `incremental: false` in `tsconfig.build.json`. |
+| 2026-08-26 | **Provisioning wrote company-scoped rows before a company scope existed** — RLS correctly refused. The provisioner now narrows scope to the row it just inserted, inside the transaction. |
+| 2026-08-26 | The RLS suite's cross-tenant write check **passed for the wrong reason** (an ambiguous column reference, not RLS refusing). A false pass in a security gate. |
+| 2026-08-26 | The invariant suite was **not re-runnable** — accumulated state broke the audit and tax-rate fixtures on a second run. |
+| 2026-08-26 | `number_allocations` had **`UPDATE` revoked too broadly** to record the voucher back-reference. Replaced with a column-level grant on `voucher_id` only. |
+| 2026-08-26 | Unique index on the partitioned `vouchers` table was **rejected by PostgreSQL**. Solved with per-partition unique indexes plus a trigger asserting a voucher's date lies inside its own financial year, which makes per-partition uniqueness equivalent to global. |

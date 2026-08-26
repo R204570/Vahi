@@ -1,0 +1,937 @@
+// ---------------------------------------------------------------------------
+// Vahi — Ledger OS · data model
+//
+// This file is the typed client's view of the database. It is NOT the authority
+// on DDL: migrations are hand-written SQL under prisma/migrations, because the
+// things that make this schema trustworthy — row-level security, deferred
+// balance triggers, declarative partitioning, revoked UPDATE grants on
+// journal_lines — have no Prisma representation. `npm run db:drift` compares
+// the two and fails CI if they diverge.
+//
+// One PostgreSQL schema per bounded context (database.md §2), so table
+// ownership is enforced by GRANT and not merely by convention.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["platform", "masters", "ledger", "compliance", "ops"]
+}
+
+// ===========================================================================
+// PLATFORM — tenancy, identity, access, audit, outbox
+// ===========================================================================
+
+enum OrgKind {
+  business
+  practice
+
+  @@map("org_kind")
+  @@schema("platform")
+}
+
+enum EntityType {
+  proprietorship
+  partnership
+  llp
+  private_limited
+  public_limited
+  huf
+  trust
+  society
+
+  @@map("entity_type")
+  @@schema("platform")
+}
+
+model Organization {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind            OrgKind  @default(business)
+  legalName       String   @map("legal_name")
+  country         String   @default("IN") @db.Char(2)
+  dataRegion      String   @default("ap-south-1") @map("data_region")
+  /// Which master key wrapped the DEK below, so rotation can re-wrap online.
+  encryptionKeyId String   @map("encryption_key_id")
+  /// The tenant data-encryption key, wrapped under the master key (SEC-6.2).
+  /// Never present in the clear, here or in a backup.
+  encryptionDek   Bytes?   @map("encryption_dek")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?  @map("created_by") @db.Uuid
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?  @map("updated_by") @db.Uuid
+
+  companies              Company[]
+  memberships            Membership[]
+  roles                  Role[]
+  practiceAuthorizations PracticeAuthorization[]
+
+  @@map("organizations")
+  @@schema("platform")
+}
+
+model Company {
+  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId  String     @map("organization_id") @db.Uuid
+  legalName       String     @map("legal_name")
+  tradeName       String?    @map("trade_name")
+  entityType      EntityType @map("entity_type")
+  industry        String?
+  /// Encrypted at rest (SEC-6.3); looked up through panBidx, never decrypted in a scan.
+  pan             String?
+  panBidx         Bytes?     @map("pan_bidx")
+  tan             String?
+  booksBeginOn    DateTime   @map("books_begin_on") @db.Date
+  baseCurrency    String     @default("INR") @map("base_currency") @db.Char(3)
+  timezone        String     @default("Asia/Kolkata")
+  valuationMethod String     @default("weighted_average") @map("valuation_method")
+  roundingPolicy  String     @default("nearest_1") @map("rounding_policy")
+  settings        Json       @default("{}")
+  /// Logo, accent colour, invoice template — applied at runtime, no rebuild (TR-3.4.8).
+  branding        Json       @default("{}")
+  archivedAt      DateTime?  @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?    @map("created_by") @db.Uuid
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?    @map("updated_by") @db.Uuid
+
+  organization      Organization            @relation(fields: [organizationId], references: [id])
+  gstRegistrations  GstRegistration[]
+  branches          Branch[]
+  financialYears    FinancialYear[]
+  roleAssignments   RoleAssignment[]
+  practiceGrants    PracticeAuthorization[]
+  parties           Party[]
+  accountGroups     AccountGroup[]
+  ledgerAccounts    LedgerAccount[]
+  items             Item[]
+  vouchers          Voucher[]
+  numberingSeries   NumberingSeries[]
+  periodLocks       PeriodLock[]
+
+  @@index([organizationId])
+  @@map("companies")
+  @@schema("platform")
+}
+
+model GstRegistration {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  gstin            String    @db.Char(15)
+  stateCode        String    @map("state_code") @db.Char(2)
+  legalName        String    @map("legal_name")
+  tradeName        String?   @map("trade_name")
+  registrationType String    @default("regular") @map("registration_type")
+  filingFrequency  String    @default("monthly") @map("filing_frequency")
+  einvoiceMode     String    @default("auto") @map("einvoice_mode")
+  address          Json
+  isPrimary        Boolean   @default(false) @map("is_primary")
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  activeFrom       DateTime? @map("active_from") @db.Date
+  activeTo         DateTime? @map("active_to") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  vouchers Voucher[]
+
+  @@unique([companyId, gstin])
+  @@map("gst_registrations")
+  @@schema("platform")
+}
+
+model Branch {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  code      String
+  name      String
+  address   Json      @default("{}")
+  gstinId   String?   @map("gstin_id") @db.Uuid
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+  @@map("branches")
+  @@schema("platform")
+}
+
+model FinancialYear {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  label     String
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  status    String   @default("open")
+
+  company         Company           @relation(fields: [companyId], references: [id])
+  vouchers        Voucher[]
+  numberingSeries NumberingSeries[]
+
+  @@unique([companyId, startsOn])
+  @@map("financial_years")
+  @@schema("platform")
+}
+
+model User {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email             String    @unique @db.Citext
+  emailVerifiedAt   DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  fullName          String    @map("full_name")
+  /// Encrypted (SEC-6.3).
+  phone             String?
+  phoneBidx         Bytes?    @map("phone_bidx")
+  phoneVerifiedAt   DateTime? @map("phone_verified_at") @db.Timestamptz(6)
+  /// Argon2id, m=64MiB t=3 p=4 (SEC-1.1). NULL for OIDC-only accounts.
+  passwordHash      String?   @map("password_hash")
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  mfaEnabled        Boolean   @default(false) @map("mfa_enabled")
+  /// Encrypted TOTP secret.
+  mfaSecret         String?   @map("mfa_secret")
+  locale            String    @default("en-IN")
+  failedAttempts    Int       @default(0) @map("failed_attempts")
+  lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sessions        Session[]
+  memberships     Membership[]
+  backupCodes     MfaBackupCode[]
+  invitedBy       Membership[]     @relation("MembershipInviter")
+  grantedRoles    RoleAssignment[] @relation("RoleGrantor")
+  grantedPractice PracticeAuthorization[] @relation("PracticeGrantor")
+
+  @@map("users")
+  @@schema("platform")
+}
+
+model MfaBackupCode {
+  id       String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  codeHash String    @map("code_hash")
+  usedAt   DateTime? @map("used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_backup_codes")
+  @@schema("platform")
+}
+
+model Session {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  refreshTokenHash  String    @map("refresh_token_hash")
+  /// Reuse of a rotated token kills the whole family (SEC-1.7).
+  tokenFamily       String    @map("token_family") @db.Uuid
+  deviceFingerprint String    @map("device_fingerprint")
+  deviceLabel       String?   @map("device_label")
+  trustedUntil      DateTime? @map("trusted_until") @db.Timestamptz(6)
+  ip                String?   @db.Inet
+  userAgent         String?   @map("user_agent")
+  activeCompanyId   String?   @map("active_company_id") @db.Uuid
+  issuedAt          DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason     String?   @map("revoked_reason")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([tokenFamily])
+  @@map("sessions")
+  @@schema("platform")
+}
+
+model OtpChallenge {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purpose     String
+  /// Hashed phone/email — never plaintext (SEC-1.5).
+  subjectHash String    @map("subject_hash")
+  codeHash    String    @map("code_hash")
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5) @map("max_attempts")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectHash, purpose])
+  @@map("otp_challenges")
+  @@schema("platform")
+}
+
+model Membership {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  status          String    @default("active")
+  invitedById     String?   @map("invited_by") @db.Uuid
+  inviteExpiresAt DateTime? @map("invite_expires_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user            User             @relation(fields: [userId], references: [id])
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+  invitedBy       User?            @relation("MembershipInviter", fields: [invitedById], references: [id])
+  roleAssignments RoleAssignment[]
+
+  @@unique([userId, organizationId])
+  @@map("memberships")
+  @@schema("platform")
+}
+
+model Role {
+  id                     String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// NULL = a system role, shared by every organization.
+  organizationId         String? @map("organization_id") @db.Uuid
+  key                    String
+  name                   String
+  description            String?
+  isReadOnly             Boolean @default(false) @map("is_read_only")
+  countsTowardsSeatLimit Boolean @default(true) @map("counts_towards_seat_limit")
+  isSystem               Boolean @default(false) @map("is_system")
+
+  organization Organization?    @relation(fields: [organizationId], references: [id])
+  permissions  RolePermission[]
+  assignments  RoleAssignment[]
+
+  @@unique([organizationId, key])
+  @@map("roles")
+  @@schema("platform")
+}
+
+model RolePermission {
+  roleId     String @map("role_id") @db.Uuid
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+  @@map("role_permissions")
+  @@schema("platform")
+}
+
+model RoleAssignment {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  membershipId String    @map("membership_id") @db.Uuid
+  roleId       String    @map("role_id") @db.Uuid
+  /// NULL = every company in the organization.
+  companyId    String?   @map("company_id") @db.Uuid
+  branchId     String?   @map("branch_id") @db.Uuid
+  /// NULL = every voucher type (SEC-2.3).
+  voucherTypes String[]  @map("voucher_types")
+  grantedById  String    @map("granted_by") @db.Uuid
+  grantedAt    DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id])
+  company    Company?   @relation(fields: [companyId], references: [id])
+  grantedBy  User       @relation("RoleGrantor", fields: [grantedById], references: [id])
+
+  @@index([membershipId, revokedAt])
+  @@map("role_assignments")
+  @@schema("platform")
+}
+
+model PracticeAuthorization {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  practiceOrgId   String    @map("practice_org_id") @db.Uuid
+  clientCompanyId String    @map("client_company_id") @db.Uuid
+  scope           String    @default("read_only")
+  grantedById     String    @map("granted_by") @db.Uuid
+  grantedAt       DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  practiceOrg   Organization @relation(fields: [practiceOrgId], references: [id])
+  clientCompany Company      @relation(fields: [clientCompanyId], references: [id])
+  grantedBy     User         @relation("PracticeGrantor", fields: [grantedById], references: [id])
+
+  @@unique([practiceOrgId, clientCompanyId])
+  @@map("practice_authorizations")
+  @@schema("platform")
+}
+
+/// SEC-7.2 — append-only and hash-chained: each record carries the hash of its
+/// predecessor, so deletion or alteration is detectable. No role may UPDATE or
+/// DELETE here; the grant does not exist.
+model AuditLog {
+  id            BigInt   @id @default(autoincrement())
+  companyId     String?  @map("company_id") @db.Uuid
+  organizationId String? @map("organization_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  actorRoles    String[] @map("actor_roles")
+  action        String
+  entityType    String   @map("entity_type")
+  entityId      String?  @map("entity_id")
+  before        Json?
+  after         Json?
+  ip            String?  @db.Inet
+  userAgent     String?  @map("user_agent")
+  requestId     String?  @map("request_id")
+  reason        String?
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  prevHash      String?  @map("prev_hash")
+  hash          String
+
+  @@index([companyId, occurredAt])
+  @@index([entityType, entityId])
+  @@map("audit_log")
+  @@schema("platform")
+}
+
+/// Architecture §7.2 — written in the same transaction as the state change it
+/// describes, so there is never a dual write. A relay publishes and marks.
+model OutboxEvent {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String?   @map("company_id") @db.Uuid
+  eventType     String    @map("event_type")
+  eventVersion  Int       @default(1) @map("event_version")
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id")
+  payload       Json
+  metadata      Json      @default("{}")
+  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  /// Set when the handler has exhausted retries; visible in the admin UI, never dropped.
+  deadLetteredAt DateTime? @map("dead_lettered_at") @db.Timestamptz(6)
+
+  @@index([publishedAt, occurredAt])
+  @@map("outbox_events")
+  @@schema("platform")
+}
+
+/// Keys for data that belongs to no tenant — a user's TOTP secret and phone
+/// number. A user may be in a practice and a business at once, so a per-tenant
+/// key has no correct answer for them.
+model PlatformKey {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purpose    String    @unique
+  wrappedDek Bytes     @map("wrapped_dek")
+  keyId      String    @map("key_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  rotatedAt  DateTime? @map("rotated_at") @db.Timestamptz(6)
+
+  @@map("platform_keys")
+  @@schema("platform")
+}
+
+/// TR-5.3 — a replay within 24 h returns the original response rather than
+/// posting a second invoice.
+model IdempotencyRecord {
+  key          String   @id
+  companyId    String?  @map("company_id") @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  endpoint     String
+  requestHash  String   @map("request_hash")
+  statusCode   Int      @map("status_code")
+  responseBody Json     @map("response_body")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("idempotency_records")
+  @@schema("platform")
+}
+
+// ===========================================================================
+// MASTERS
+// ===========================================================================
+
+enum PartyRole {
+  customer
+  supplier
+  both
+
+  @@map("party_role")
+  @@schema("masters")
+}
+
+model Party {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  code              String
+  name              String
+  legalName         String?   @map("legal_name")
+  role              PartyRole
+  gstin             String?   @db.Char(15)
+  gstinVerifiedAt   DateTime? @map("gstin_verified_at") @db.Timestamptz(6)
+  pan               String?
+  panBidx           Bytes?    @map("pan_bidx")
+  stateCode         String?   @map("state_code") @db.Char(2)
+  email             String?
+  phone             String?
+  billingAddress    Json      @default("{}") @map("billing_address")
+  shippingAddress   Json      @default("{}") @map("shipping_address")
+  /// Every party IS a ledger account — that is what makes a party statement a ledger query.
+  ledgerAccountId   String    @map("ledger_account_id") @db.Uuid
+  paymentTermsDays  Int       @default(30) @map("payment_terms_days")
+  creditLimit       Decimal?  @map("credit_limit") @db.Decimal(18, 4)
+  tdsSection        String?   @map("tds_section")
+  isComposition     Boolean   @default(false) @map("is_composition")
+  notes             String?
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?   @map("created_by") @db.Uuid
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?   @map("updated_by") @db.Uuid
+
+  company       Company       @relation(fields: [companyId], references: [id])
+  ledgerAccount LedgerAccount @relation(fields: [ledgerAccountId], references: [id])
+  vouchers      Voucher[]
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
+  @@index([companyId, gstin])
+  @@map("parties")
+  @@schema("masters")
+}
+
+model AccountGroup {
+  id            String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String  @map("company_id") @db.Uuid
+  parentId      String? @map("parent_id") @db.Uuid
+  name          String
+  nature        String
+  schedule3Head String? @map("schedule3_head")
+  sortOrder     Int     @default(0) @map("sort_order")
+  isSystem      Boolean @default(false) @map("is_system")
+
+  company  Company         @relation(fields: [companyId], references: [id])
+  parent   AccountGroup?   @relation("GroupTree", fields: [parentId], references: [id])
+  children AccountGroup[]  @relation("GroupTree")
+  accounts LedgerAccount[]
+
+  @@unique([companyId, name, parentId])
+  @@map("account_groups")
+  @@schema("masters")
+}
+
+model LedgerAccount {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  groupId        String    @map("group_id") @db.Uuid
+  code           String
+  name           String
+  accountKind    String    @map("account_kind")
+  openingBalance Decimal   @default(0) @map("opening_balance") @db.Decimal(18, 4)
+  openingDrCr    String?   @map("opening_dr_cr") @db.Char(2)
+  isSystem       Boolean   @default(false) @map("is_system")
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  group        AccountGroup  @relation(fields: [groupId], references: [id])
+  parties      Party[]
+  journalLines JournalLine[]
+  lineTaxes    LineTax[]
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
+  @@map("ledger_accounts")
+  @@schema("masters")
+}
+
+/// Reference data, global rather than tenant-owned.
+/// Race-free master-data codes. Allocated under a row lock inside the caller's
+/// transaction, the same mechanism invoice numbering uses — COUNT(*) collides
+/// under concurrency and reuses codes after archival.
+model CodeSequence {
+  id         String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId  String @map("company_id") @db.Uuid
+  entity     String
+  prefix     String @default("")
+  padding    Int    @default(4)
+  nextNumber BigInt @default(1) @map("next_number")
+
+  @@unique([companyId, entity])
+  @@map("code_sequences")
+  @@schema("masters")
+}
+
+model HsnCode {
+  code        String  @id
+  description String
+  chapter     String?
+  minDigits   Int     @default(4) @map("min_digits")
+  isService   Boolean @default(false) @map("is_service")
+
+  rates HsnTaxRate[]
+  items Item[]
+
+  @@map("hsn_codes")
+  @@schema("masters")
+}
+
+/// TR-3.2.3 — tax rules are effective-dated DATA. A rate change deploys without
+/// a code release. The exclusion constraint (added in SQL) makes overlapping
+/// periods impossible.
+model HsnTaxRate {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  hsnCode         String    @map("hsn_code")
+  gstRate         Decimal   @map("gst_rate") @db.Decimal(7, 4)
+  cessRate        Decimal   @default(0) @map("cess_rate") @db.Decimal(7, 4)
+  cessPerUnit     Decimal?  @map("cess_per_unit") @db.Decimal(18, 4)
+  effectiveFrom   DateTime  @map("effective_from") @db.Date
+  effectiveTo     DateTime? @map("effective_to") @db.Date
+  notificationRef String?   @map("notification_ref")
+
+  hsn HsnCode @relation(fields: [hsnCode], references: [code])
+
+  @@index([hsnCode, effectiveFrom])
+  @@map("hsn_tax_rates")
+  @@schema("masters")
+}
+
+model UqcCode {
+  code        String @id @db.Char(3)
+  description String
+
+  items Item[]
+
+  @@map("uqc_codes")
+  @@schema("masters")
+}
+
+model Item {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  sku          String
+  name         String
+  description  String?
+  itemType     String    @default("goods") @map("item_type")
+  hsnCode      String?   @map("hsn_code")
+  uqc          String?   @db.Char(3)
+  uomLabel     String?   @map("uom_label")
+  gstRate      Decimal?  @map("gst_rate") @db.Decimal(7, 4)
+  saleRate     Decimal?  @map("sale_rate") @db.Decimal(18, 4)
+  purchaseRate Decimal?  @map("purchase_rate") @db.Decimal(18, 4)
+  reorderLevel Decimal?  @map("reorder_level") @db.Decimal(18, 4)
+  trackBatches Boolean   @default(false) @map("track_batches")
+  trackSerials Boolean   @default(false) @map("track_serials")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company       @relation(fields: [companyId], references: [id])
+  hsn     HsnCode?      @relation(fields: [hsnCode], references: [code])
+  unit    UqcCode?      @relation(fields: [uqc], references: [code])
+  lines   VoucherLine[]
+
+  @@unique([companyId, sku])
+  @@index([companyId, name])
+  @@map("items")
+  @@schema("masters")
+}
+
+// ===========================================================================
+// LEDGER — the core write model
+// ===========================================================================
+
+enum VoucherKind {
+  sales_invoice
+  bill_of_supply
+  export_invoice
+  credit_note
+  debit_note
+  delivery_challan
+  quotation
+  proforma
+  purchase_bill
+  purchase_return
+  receipt
+  payment
+  contra
+  journal
+  stock_journal
+  stock_transfer
+  depreciation
+  opening_balance
+  closing
+
+  @@map("voucher_kind")
+  @@schema("ledger")
+}
+
+enum VoucherStatus {
+  draft
+  pending_approval
+  posted
+  amended
+  cancelled
+
+  @@map("voucher_status")
+  @@schema("ledger")
+}
+
+enum TaxComponent {
+  cgst
+  sgst
+  igst
+  cess
+  tds
+  tcs
+
+  @@map("tax_component")
+  @@schema("ledger")
+}
+
+/// Partitioned by voucher_date; the composite key exists so partitions can carry
+/// a primary key at all. Posted rows are effectively immutable — see the
+/// guard trigger and the revoked DELETE grant in the migration.
+model Voucher {
+  id                String        @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId         String        @map("company_id") @db.Uuid
+  branchId          String?       @map("branch_id") @db.Uuid
+  financialYearId   String        @map("financial_year_id") @db.Uuid
+  kind              VoucherKind
+  status            VoucherStatus @default(draft)
+
+  seriesId          String?  @map("series_id") @db.Uuid
+  /// Allocated at post time, gapless within (company, branch, kind, FY).
+  number            String?
+  voucherDate       DateTime @map("voucher_date") @db.Date
+  dueDate           DateTime? @map("due_date") @db.Date
+
+  partyId           String?  @map("party_id") @db.Uuid
+  gstRegistrationId String?  @map("gst_registration_id") @db.Uuid
+  placeOfSupply     String?  @map("place_of_supply") @db.Char(2)
+  isReverseCharge   Boolean  @default(false) @map("is_reverse_charge")
+  isExport          Boolean  @default(false) @map("is_export")
+  exportType        String?  @map("export_type")
+
+  currency          String  @default("INR") @db.Char(3)
+  exchangeRate      Decimal @default(1) @map("exchange_rate") @db.Decimal(18, 6)
+
+  subtotal          Decimal @default(0) @db.Decimal(18, 4)
+  discountTotal     Decimal @default(0) @map("discount_total") @db.Decimal(18, 4)
+  taxTotal          Decimal @default(0) @map("tax_total") @db.Decimal(18, 4)
+  cessTotal         Decimal @default(0) @map("cess_total") @db.Decimal(18, 4)
+  roundOff          Decimal @default(0) @map("round_off") @db.Decimal(18, 4)
+  grandTotal        Decimal @default(0) @map("grand_total") @db.Decimal(18, 4)
+
+  reference         String?
+  narration         String?
+  internalNote      String? @map("internal_note")
+
+  /// Amendment chain: the original stays queryable (TR-4.1.4).
+  supersedesId      String?  @map("supersedes_id") @db.Uuid
+  reversalOfId      String?  @map("reversal_of_id") @db.Uuid
+  importBatchId     String?  @map("import_batch_id") @db.Uuid
+
+  idempotencyKey    String?   @map("idempotency_key")
+  approvedBy        String?   @map("approved_by") @db.Uuid
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  postedAt          DateTime? @map("posted_at") @db.Timestamptz(6)
+  postedBy          String?   @map("posted_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String    @map("created_by") @db.Uuid
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?   @map("updated_by") @db.Uuid
+
+  company         Company          @relation(fields: [companyId], references: [id])
+  financialYear   FinancialYear    @relation(fields: [financialYearId], references: [id])
+  party           Party?           @relation(fields: [partyId], references: [id])
+  gstRegistration GstRegistration? @relation(fields: [gstRegistrationId], references: [id])
+  series          NumberingSeries? @relation(fields: [seriesId], references: [id])
+  lines           VoucherLine[]
+  journalLines    JournalLine[]
+
+  @@id([id, voucherDate])
+  @@index([companyId, kind, voucherDate(sort: Desc)])
+  @@index([companyId, partyId, voucherDate(sort: Desc)])
+  @@index([companyId, status])
+  @@map("vouchers")
+  @@schema("ledger")
+}
+
+/// The commercial view of a document — what was sold, at what rate.
+model VoucherLine {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  voucherId       String   @map("voucher_id") @db.Uuid
+  voucherDate     DateTime @map("voucher_date") @db.Date
+  lineNo          Int      @map("line_no")
+  itemId          String?  @map("item_id") @db.Uuid
+  description     String
+  hsnCode         String?  @map("hsn_code")
+  uqc             String?  @db.Char(3)
+  quantity        Decimal  @default(1) @db.Decimal(18, 4)
+  rate            Decimal  @default(0) @db.Decimal(18, 4)
+  discountPct     Decimal  @default(0) @map("discount_pct") @db.Decimal(7, 4)
+  discountAmount  Decimal  @default(0) @map("discount_amount") @db.Decimal(18, 4)
+  taxableValue    Decimal  @default(0) @map("taxable_value") @db.Decimal(18, 4)
+  gstRate         Decimal  @default(0) @map("gst_rate") @db.Decimal(7, 4)
+  godownId        String?  @map("godown_id") @db.Uuid
+  batchId         String?  @map("batch_id") @db.Uuid
+  costCentreId    String?  @map("cost_centre_id") @db.Uuid
+  ledgerAccountId String?  @map("ledger_account_id") @db.Uuid
+
+  voucher Voucher   @relation(fields: [voucherId, voucherDate], references: [id, voucherDate], onDelete: Cascade)
+  item    Item?     @relation(fields: [itemId], references: [id])
+  taxes   LineTax[]
+
+  @@unique([voucherId, lineNo])
+  @@index([companyId, itemId])
+  @@map("voucher_lines")
+  @@schema("ledger")
+}
+
+model LineTax {
+  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String       @map("company_id") @db.Uuid
+  voucherLineId String       @map("voucher_line_id") @db.Uuid
+  component     TaxComponent
+  rate          Decimal      @db.Decimal(7, 4)
+  amount        Decimal      @db.Decimal(18, 4)
+  accountId     String       @map("account_id") @db.Uuid
+
+  voucherLine VoucherLine   @relation(fields: [voucherLineId], references: [id], onDelete: Cascade)
+  account     LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@unique([voucherLineId, component])
+  @@map("line_taxes")
+  @@schema("ledger")
+}
+
+/// The accounting view. Append-only: UPDATE and DELETE are revoked from the
+/// application role (TR-4.1.3), and a deferred constraint trigger rejects any
+/// voucher whose debits and credits do not agree (§6.1).
+model JournalLine {
+  id           String   @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  voucherId    String   @map("voucher_id") @db.Uuid
+  voucherDate  DateTime @map("voucher_date") @db.Date
+  lineNo       Int      @map("line_no")
+  accountId    String   @map("account_id") @db.Uuid
+  partyId      String?  @map("party_id") @db.Uuid
+  costCentreId String?  @map("cost_centre_id") @db.Uuid
+  debit        Decimal  @default(0) @db.Decimal(18, 4)
+  credit       Decimal  @default(0) @db.Decimal(18, 4)
+  currency     String   @default("INR") @db.Char(3)
+  narration    String?
+  postedAt     DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
+
+  voucher Voucher       @relation(fields: [voucherId, voucherDate], references: [id, voucherDate])
+  account LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@id([id, voucherDate])
+  @@index([companyId, accountId, voucherDate])
+  @@index([voucherId])
+  @@map("journal_lines")
+  @@schema("ledger")
+}
+
+/// Rule 46 requires consecutive numbering within a financial year. A PostgreSQL
+/// SEQUENCE cannot deliver that — it does not roll back — so allocation takes a
+/// row lock inside the posting transaction (database.md §7).
+model NumberingSeries {
+  id              String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId       String  @map("company_id") @db.Uuid
+  branchId        String? @map("branch_id") @db.Uuid
+  kind            VoucherKind
+  financialYearId String  @map("financial_year_id") @db.Uuid
+  prefix          String  @default("")
+  suffix          String  @default("")
+  padding         Int     @default(4)
+  nextNumber      BigInt  @default(1) @map("next_number")
+  resetPolicy     String  @default("fy") @map("reset_policy")
+  isActive        Boolean @default(true) @map("is_active")
+
+  company       Company             @relation(fields: [companyId], references: [id])
+  financialYear FinancialYear       @relation(fields: [financialYearId], references: [id])
+  vouchers      Voucher[]
+  allocations   NumberAllocation[]
+
+  @@unique([companyId, branchId, kind, financialYearId])
+  @@map("numbering_series")
+  @@schema("ledger")
+}
+
+/// Gap-detection audit trail. A nightly job asserts the run is unbroken.
+model NumberAllocation {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  seriesId    String   @map("series_id") @db.Uuid
+  number      String
+  sequence    BigInt
+  voucherId   String?  @map("voucher_id") @db.Uuid
+  allocatedAt DateTime @default(now()) @map("allocated_at") @db.Timestamptz(6)
+
+  series NumberingSeries @relation(fields: [seriesId], references: [id])
+
+  @@unique([seriesId, number])
+  @@map("number_allocations")
+  @@schema("ledger")
+}
+
+model PeriodLock {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  lockedFrom   DateTime  @map("locked_from") @db.Date
+  lockedTo     DateTime  @map("locked_to") @db.Date
+  reason       String
+  lockedBy     String    @map("locked_by") @db.Uuid
+  lockedAt     DateTime  @default(now()) @map("locked_at") @db.Timestamptz(6)
+  unlockedBy   String?   @map("unlocked_by") @db.Uuid
+  unlockedAt   DateTime? @map("unlocked_at") @db.Timestamptz(6)
+  unlockReason String?   @map("unlock_reason")
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, lockedFrom, lockedTo])
+  @@map("period_locks")
+  @@schema("ledger")
+}
+
+// ===========================================================================
+// OPS — background work
+// ===========================================================================
+
+/// The Postgres-backed queue. Redis and BullMQ are the production driver; this
+/// table is the local driver behind the same QueuePort, so nothing above the
+/// port knows which one is running (TR-2.2).
+model JobQueue {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  queue        String
+  name         String
+  payload      Json
+  companyId    String?   @map("company_id") @db.Uuid
+  runAt        DateTime  @default(now()) @map("run_at") @db.Timestamptz(6)
+  startedAt    DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+  failedAt     DateTime? @map("failed_at") @db.Timestamptz(6)
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(5) @map("max_attempts")
+  lastError    String?   @map("last_error")
+  lockedBy     String?   @map("locked_by")
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([queue, runAt, completedAt])
+  @@map("job_queue")
+  @@schema("ops")
+}
+
+model StoredDocument {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  /// Tenant-namespaced storage key (SEC-4.5) — never a guessable sequence.
+  storageKey   String   @unique @map("storage_key")
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  byteSize     Int      @map("byte_size")
+  sha256       String
+  entityType   String?  @map("entity_type")
+  entityId     String?  @map("entity_id")
+  scanStatus   String   @default("pending") @map("scan_status")
+  uploadedBy   String   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([companyId, entityType, entityId])
+  @@map("stored_documents")
+  @@schema("ops")
+}

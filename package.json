@@ -1,0 +1,42 @@
+{
+  "name": "vahi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Vahi — Ledger OS. Modular monolith for Indian GST accounting.",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @vahi/api",
+    "dev:web": "npm run dev -w @vahi/web",
+    "typecheck": "tsc -b --pretty",
+    "lint": "eslint .",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @vahi/api",
+    "db:reset": "npm run db:reset -w @vahi/api",
+    "db:seed": "npm run db:seed -w @vahi/api",
+    "db:studio": "npm run db:studio -w @vahi/api",
+    "boundaries": "depcruise apps/api/src packages --config .dependency-cruiser.cjs",
+    "gate": "npm run typecheck && npm run lint && npm run boundaries && npm run test",
+    "verify:db": "npm run verify:invariants -w @vahi/api && npm run verify:rls -w @vahi/api",
+    "smoke": "npm run smoke -w @vahi/api",
+    "verify:all": "npm run verify:db && npm run smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "dependency-cruiser": "^16.9.0",
+    "eslint": "^9.18.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "prettier": "^3.4.2",
+    "vitest": "^2.1.8"
+  }
+}

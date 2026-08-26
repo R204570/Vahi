@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# ===========================================================================
+# End-to-end smoke test, over real HTTP, against a running API.
+#
+# Walks the path a new customer actually takes: register, create a company,
+# add a customer, raise an invoice, read it back. Then checks that the guard
+# refuses what it should.
+#
+#   npm run dev -w @vahi/api      # in one terminal
+#   bash apps/api/scripts/smoke.sh
+# ===========================================================================
+set -uo pipefail
+
+API="${API:-http://localhost:3001/api/v1}"
+JAR=$(mktemp)
+PASS=0
+FAIL=0
+
+check() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "$actual" == *"$expected"* ]]; then
+    printf '  \033[32mpass\033[0m  %s\n' "$label"
+    PASS=$((PASS + 1))
+  else
+    printf '  \033[31mFAIL\033[0m  %s\n        expected to contain: %s\n        got: %s\n' \
+      "$label" "$expected" "${actual:0:400}"
+    FAIL=$((FAIL + 1))
+  fi
+}
+
+api() {
+  local method="$1" path="$2" body="${3:-}"
+  if [[ -n "$body" ]]; then
+    curl -s -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
+      -H 'Content-Type: application/json' -d "$body"
+  else
+    curl -s -b "$JAR" -c "$JAR" -X "$method" "$API$path"
+  fi
+}
+
+status() {
+  local method="$1" path="$2" body="${3:-}"
+  if [[ -n "$body" ]]; then
+    curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
+      -H 'Content-Type: application/json' -d "$body"
+  else
+    curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" "$API$path"
+  fi
+}
+
+json() { node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const v=$2;process.stdout.write(v==null?'':String(v))}catch(e){process.stdout.write('')}" <<<"$1"; }
+
+echo
+echo "Vahi API smoke test — $API"
+echo
+
+# --- unauthenticated ---------------------------------------------------------
+echo "Before signing in"
+check "health is open"                 '"status":"ok"' "$(api GET /health)"
+check "capabilities lists voucher types" 'sales_invoice' "$(api GET /capabilities)"
+check "invoices require a session"     '401'            "$(status GET /invoices)"
+check "companies require a session"    '401'            "$(status GET /companies)"
+echo
+
+# --- register ----------------------------------------------------------------
+EMAIL="smoke-$(date +%s)@vahi.test"
+echo "Registering $EMAIL"
+REG=$(api POST /auth/register "{
+  \"email\": \"$EMAIL\",
+  \"password\": \"correct horse battery staple\",
+  \"fullName\": \"Smoke Tester\",
+  \"organizationName\": \"Smoke Test Traders\",
+  \"organizationKind\": \"business\",
+  \"acceptedTerms\": true
+}")
+check "registration succeeds" '"ok":true' "$REG"
+check "session cookie is set" 'vahi_at'   "$(cat "$JAR")"
+
+CONTEXT=$(api GET /auth/context)
+check "context returns the org" 'Smoke Test Traders' "$CONTEXT"
+check "owner holds every permission" 'invoice:post'  "$CONTEXT"
+echo
+
+# --- weak password is refused ------------------------------------------------
+echo "Password policy"
+# 12+ characters, so it clears the length rule and actually reaches the
+# breach check — a shorter one would only ever exercise the minimum length.
+WEAK=$(api POST /auth/register '{
+  "email": "weak@vahi.test", "password": "password1234", "fullName": "Weak",
+  "organizationName": "Weak Co", "acceptedTerms": true
+}')
+check "a breached password is rejected" 'breach' "$WEAK"
+
+TRIVIAL=$(api POST /auth/register '{
+  "email": "trivial@vahi.test", "password": "849302847561", "fullName": "Trivial",
+  "organizationName": "Trivial Co", "acceptedTerms": true
+}')
+check "an all-digit password is rejected" 'breach' "$TRIVIAL"
+SHORT=$(api POST /auth/register '{
+  "email": "short@vahi.test", "password": "short", "fullName": "Short",
+  "organizationName": "Short Co", "acceptedTerms": true
+}')
+check "a short password is rejected" '12 characters' "$SHORT"
+echo
+
+# --- company -----------------------------------------------------------------
+echo "Provisioning a company"
+COMPANY=$(api POST /companies '{
+  "legalName": "Smoke Test Traders Pvt Ltd",
+  "entityType": "private_limited",
+  "booksBeginOn": "2025-04-01"
+}')
+COMPANY_ID=$(json "$COMPANY" 'd.companyId')
+FY_ID=$(json "$COMPANY" 'd.financialYearId')
+check "company is provisioned"        '"accountCount"' "$COMPANY"
+check "chart of accounts is seeded"   '31'             "$(json "$COMPANY" 'd.accountCount')"
+echo "  company=$COMPANY_ID"
+echo
+
+# --- party -------------------------------------------------------------------
+echo "Adding a customer"
+PARTY=$(api POST /parties '{
+  "name": "Sunrise Garments",
+  "role": "customer",
+  "gstin": "27AAPFU0939F1ZV",
+  "paymentTermsDays": 30
+}')
+PARTY_ID=$(json "$PARTY" 'd.id')
+check "party is created" '"code":"P-0001"' "$PARTY"
+
+BADGSTIN=$(api POST /parties '{"name": "Bad GSTIN Co", "role": "customer", "gstin": "27AAPFU0939F1ZX"}')
+check "an invalid GSTIN is refused" 'check digit' "$BADGSTIN"
+echo
+
+# --- invoice -----------------------------------------------------------------
+echo "Raising an invoice"
+INVOICE=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\",
+  \"voucherDate\": \"2025-06-15\",
+  \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\",
+  \"lines\": [
+    {\"lineNo\": 1, \"description\": \"Cotton fabric\", \"quantity\": \"100\", \"rate\": \"250\", \"gstRate\": \"5\"},
+    {\"lineNo\": 2, \"description\": \"Polyester blend\", \"quantity\": \"50\", \"rate\": \"310\", \"gstRate\": \"12\"}
+  ]
+}")
+INVOICE_ID=$(json "$INVOICE" 'd.id')
+check "invoice posts"            '"status":"posted"' "$INVOICE"
+check "number is allocated"      'INV/25-26/0001'    "$INVOICE"
+check "total is right"           '43610.0000'        "$INVOICE"
+check "tax is right"             '3110.0000'         "$INVOICE"
+
+DETAIL=$(api GET "/invoices/$INVOICE_ID")
+check "invoice reads back"       'Cotton fabric' "$DETAIL"
+check "CGST and SGST are split"  'cgst'          "$DETAIL"
+
+LIST=$(api GET /invoices)
+check "invoice appears in the list" 'INV/25-26/0001' "$LIST"
+
+SECOND=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-16\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"29\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Export lot\", \"quantity\": \"10\", \"rate\": \"1000\", \"gstRate\": \"18\"}]
+}")
+check "numbering is consecutive" 'INV/25-26/0002' "$SECOND"
+check "other state charges IGST" '1800.0000'      "$SECOND"
+echo
+
+# --- validation --------------------------------------------------------------
+echo "Validation"
+NOLINES=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-17\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\", \"lines\": []
+}")
+check "an invoice with no lines is refused" 'lines' "$NOLINES"
+
+NEGATIVE=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-17\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"x\", \"quantity\": \"-5\", \"rate\": \"100\", \"gstRate\": \"18\"}]
+}")
+check "a negative quantity is refused" 'more than zero' "$NEGATIVE"
+echo
+
+# --- statement ---------------------------------------------------------------
+echo "Party statement"
+STATEMENT=$(api GET "/parties/$PARTY_ID/statement")
+check "statement is drawn from the ledger" 'INV/25-26/0001' "$STATEMENT"
+echo
+
+# --- second factor -----------------------------------------------------------
+# The riskiest part of field-level encryption: the TOTP secret is sealed on
+# enrolment and unsealed on every login. If the unseal is wrong, users are
+# locked out of their own accounts and only discover it at the worst moment.
+echo "Second factor"
+BEGIN=$(api POST /auth/mfa/begin)
+SECRET=$(json "$BEGIN" 'd.secret')
+check "enrolment returns a secret and a URI" 'otpauth://' "$BEGIN"
+
+CODE=$(node -e "
+  const { authenticator } = require('otplib');
+  process.stdout.write(authenticator.generate(process.argv[1]));
+" "$SECRET")
+
+CONFIRM=$(api POST /auth/mfa/confirm "{\"totp\": \"$CODE\"}")
+check "a code from the sealed secret verifies" 'backupCodes' "$CONFIRM"
+
+BADCODE=$(api POST /auth/mfa/confirm '{"totp": "000000"}')
+check "a wrong code is refused" 'not right' "$BADCODE"
+echo
+
+# --- session -----------------------------------------------------------------
+echo "Session"
+check "refresh rotates the token" '"ok":true' "$(api POST /auth/refresh)"
+check "logout clears the session" '204'       "$(status POST /auth/logout)"
+check "protected routes close again" '401'    "$(status GET /invoices)"
+echo
+
+rm -f "$JAR"
+echo "─────────────────────────────────────────"
+printf '  %d passed, %d failed\n' "$PASS" "$FAIL"
+echo
+[[ "$FAIL" -eq 0 ]] || exit 1

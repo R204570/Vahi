@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "noEmit": false,
+    "//": "Incremental is off here on purpose: a .tsbuildinfo left behind by a typecheck run makes tsc skip emit and still exit 0, which produces an empty dist and a very confusing ten minutes.",
+    "incremental": false,
+    "composite": false
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "generated", "**/*.spec.ts", "test", "prisma"]
+}
