@@ -7,7 +7,7 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-26 (session 12)
+**Last updated:** 2026-08-27 (session 13)
 
 | | |
 |---|---|
@@ -43,9 +43,9 @@ Every number here is produced by a command, not by counting by hand.
 |---|---|---|
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
-| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 96 modules |
-| Unit + integration | `npm test` | 105 passing |
-| HTTP, against a running API | `npm run smoke` | 95 passing |
+| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 110 modules |
+| Unit + integration | `npm test` | 112 passing |
+| HTTP, against a running API | `npm run smoke` | 110 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -76,7 +76,7 @@ usable but incomplete, with the gap named. **Not started** is honest.
 | F11 | GST compliance | **Not started** | The tax engine and effective-dated rates are built and tested; returns, IRN and e-way bills are not. |
 | F12 | Reports | **Built** | Trial balance, profit and loss, balance sheet and receivables ageing — all through the registry, all with CSV export, each declaring the period it measures so the controls follow. Grouped by the Schedule III heads the chart of accounts has carried since provisioning. Missing: GST registers, cash flow, the working-paper pack. |
 | F13 | Fixed assets | **Not started** | — |
-| F14 | Settings | **Not started** | No settings surface at all; GSTINs can only be added during onboarding. |
+| F14 | Settings | **Partial** | Company details, GST registrations, document numbering and the user's own security (password, two-factor, signed-in devices). Team, roles, branches and branding are not there — see W25/W26. |
 | F15 | CA practice console | **Not started** | `practice_authorizations` exists in the schema, unused. |
 | F16 | Subscription | **Not started** | Plans are described on the pricing page and nowhere else. |
 | F17 | Notifications | **Partial** | A `MailerPort` with a console adapter, used by password reset. No in-app notifications, no templates beyond the security ones. |
@@ -150,17 +150,18 @@ In the order that unblocks the most:
 R1's exit criterion is met. What remains is the work that makes it usable day to
 day, in the order that unblocks the most:
 
-1. **Settings.** A GSTIN can only be added during onboarding; nothing can be
-   changed afterwards. The most obviously missing surface.
-2. **Purchase bill detail.** Invoices open; bills do not. The same shape, and
+1. **Purchase bill detail.** Invoices open; bills do not. The same shape, and
    the endpoint already returns most of it.
-3. **Supplier payments have no screen.** The voucher type, the API and the
+2. **Supplier payments have no screen.** The voucher type, the API and the
    allocation logic all handle them; only the receipt side has a UI.
-4. **A server-rendered PDF for emailing.** The document prints correctly from
+3. **A server-rendered PDF for emailing.** The document prints correctly from
    the browser today, which is how many small businesses actually produce one.
    Attaching it to an email needs the render worker — headless Chromium in a
    network-denied sandbox (technical_req §2) — and that is its own piece.
-4. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
+4. **Team and roles.** No invite, no role assignment, no removal — on either
+   side. Every company is currently one user, and maker–checker (SEC-2.5)
+   cannot be built until a second one can exist.
+5. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
    and tie, which is the whole reason R1 came first.
 
 **AI HSN/SAC lookup (F19) is deliberately last** — it belongs to R5, and a

@@ -8,6 +8,7 @@ import { register as parties } from '../features/parties/index.tsx';
 import { register as purchases } from '../features/purchases/index.tsx';
 import { register as receipts } from '../features/receipts/index.tsx';
 import { register as reports } from '../features/reports/index.tsx';
+import { register as settings } from '../features/settings/index.tsx';
 
 /**
  * The only place features are wired (TR-3.3.3, Architecture §8.6).
@@ -32,4 +33,5 @@ export const features: readonly FeatureRegistration[] = [
   purchases,
   receipts,
   reports,
+  settings,
 ];

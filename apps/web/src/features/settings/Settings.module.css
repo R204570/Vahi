@@ -1,0 +1,231 @@
+.layout { display: grid; grid-template-columns: 180px 1fr; gap: var(--section-gap); align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+.tabs { display: grid; gap: var(--space-1); position: sticky; top: calc(52px + var(--space-7)); }
+@media (max-width: 860px) {
+  .tabs { position: static; grid-auto-flow: column; justify-content: start; }
+}
+
+.tabs button {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-13);
+  color: var(--ink-2);
+}
+.tabs button:hover { background: var(--surface-2); color: var(--ink); }
+.tabs button[data-active] {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  box-shadow: inset 2px 0 0 var(--action);
+}
+
+.panel { min-width: 0; }
+.sections { display: grid; gap: var(--section-gap); }
+.section { display: grid; gap: var(--space-7); justify-items: start; }
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  width: 100%;
+}
+
+.sectionTitle {
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+}
+
+.lead {
+  font-size: var(--text-12-5);
+  color: var(--ink-2);
+  line-height: var(--leading-relaxed);
+  margin: 0;
+  max-width: 68ch;
+}
+
+.fields { display: grid; gap: var(--field-gap); width: 100%; max-width: 460px; }
+.actions { display: flex; gap: var(--space-4); }
+
+.success {
+  font-size: var(--text-12);
+  color: var(--pos);
+  background: var(--pos-soft);
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-sm);
+}
+
+.error {
+  font-size: var(--text-12);
+  color: var(--neg);
+  background: var(--neg-soft);
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-sm);
+}
+
+/* Settings that change what figures mean, rather than how they look, are
+   flagged rather than saved quietly alongside a trade name. */
+.caution {
+  font-size: var(--text-12);
+  color: var(--ink-2);
+  background: var(--warn-soft);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-sm);
+  line-height: var(--leading-relaxed);
+  max-width: 68ch;
+}
+
+.on {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--pos);
+}
+
+/* ---- two-factor ----------------------------------------------------------- */
+.enrol { display: grid; gap: var(--space-7); width: 100%; max-width: 460px; }
+
+.steps { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-5); }
+.steps li { font-size: var(--text-12-5); color: var(--ink-2); line-height: var(--leading-relaxed); }
+
+.secret {
+  display: block;
+  margin-top: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink);
+  word-break: break-all;
+  user-select: all;
+}
+
+/* Shown exactly once. Rendered large and spaced because they will be copied by
+   hand onto paper more often than anyone admits. */
+.codes {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-7);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+}
+.codes li {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  letter-spacing: var(--tracking-wide);
+  user-select: all;
+}
+
+/* ---- devices -------------------------------------------------------------- */
+.devices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); width: 100%; }
+.devices li {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.devices li:last-child { border-bottom: none; }
+
+.deviceLabel { font-size: var(--text-13); color: var(--ink); }
+.deviceMeta { font-family: var(--font-mono); font-size: var(--text-10-5); color: var(--ink-3); }
+
+/* ---- GST registrations ---------------------------------------------------- */
+.registrations { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); width: 100%; }
+.registrations li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  padding: var(--space-5) 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.registrations li:last-child { border-bottom: none; }
+
+.gstin {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink);
+}
+.regMeta { font-size: var(--text-11); color: var(--ink-3); }
+
+.derived {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  background: var(--pos-soft);
+  border-radius: var(--radius-sm);
+}
+.derived dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+  margin-bottom: var(--space-2);
+}
+.derived dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-12); color: var(--ink); }
+
+/* ---- numbering ------------------------------------------------------------ */
+.seriesTable { width: 100%; border-collapse: collapse; font-size: var(--text-table); }
+.seriesTable thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.seriesTable tbody td {
+  padding: var(--space-5);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  vertical-align: top;
+}
+.seriesTable tbody tr:last-child td { border-bottom: none; }
+
+.seriesEdit { display: flex; gap: var(--space-3); }
+
+.seriesInput {
+  height: var(--control-h-sm);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  color: var(--ink);
+  outline: none;
+}
+.seriesInput:focus { border-color: var(--rule-focus); }
+.seriesInput:disabled { background: var(--surface-2); color: var(--ink-3); cursor: not-allowed; }
+
+.seriesActions { display: grid; gap: var(--space-3); justify-items: start; }
+.seriesActions > :first-child { display: inline-flex; gap: var(--space-3); }
+
+.locked, .rowError {
+  font-size: var(--text-10-5);
+  line-height: var(--leading-snug);
+  max-width: 40ch;
+}
+.locked { color: var(--ink-3); }
+.rowError { color: var(--neg); }

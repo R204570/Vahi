@@ -19,6 +19,30 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
 
   // ---------------------------------------------------------------------------
+  // Tooling that runs under Node rather than in the app.
+  //
+  // Build scripts and tool configs legitimately use `console` and the Node
+  // globals. Given the Node environment rather than added to `ignores`, so a
+  // genuine typo in a setup script is still caught — these are the files that
+  // create the test database, and a silent failure there produces test results
+  // that mean nothing.
+  // ---------------------------------------------------------------------------
+  {
+    files: ['**/scripts/**/*.{js,mjs,cjs}', '.dependency-cruiser.cjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        module: 'writable',
+        require: 'readonly',
+        __dirname: 'readonly',
+        URL: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
   // Baseline for all TypeScript.
   // ---------------------------------------------------------------------------
   {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import { gstinSchema, stateCodeFromGstin, switchCompanySchema } from '@vahi/contracts';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
@@ -16,6 +16,37 @@ const addGstinSchema = z.object({
   filingFrequency: z.enum(['monthly', 'qrmp']).default('monthly'),
   address: z.record(z.unknown()).optional(),
 });
+
+const updateCompanySchema = z.object({
+  legalName: z.string().trim().min(2).max(200).optional(),
+  tradeName: z.string().trim().max(200).nullish(),
+  industry: z.string().trim().max(120).nullish(),
+  timezone: z.string().trim().max(60).optional(),
+  /**
+   * Changing these two re-interprets figures already posted, which is why they
+   * are settings rather than fields: the valuation method decides what stock is
+   * worth, and the rounding policy decides what an invoice totals.
+   */
+  valuationMethod: z.enum(['fifo', 'weighted_average']).optional(),
+  roundingPolicy: z.enum(['nearest_1', 'nearest_5p', 'none']).optional(),
+  branding: z.record(z.unknown()).optional(),
+});
+
+/**
+ * Strict, unlike the rest of the schemas here, and deliberately so. The one
+ * field a caller will reach for and must never get is `nextNumber`. Zod's
+ * default is to strip what it does not recognise, which would answer 200 to
+ * `{"nextNumber": 500}` and leave the caller believing the counter moved. For
+ * the field that Rule 46 hangs on, silence is the wrong answer — refuse it.
+ */
+const updateSeriesSchema = z
+  .object({
+    prefix: z.string().trim().max(20).optional(),
+    suffix: z.string().trim().max(20).optional(),
+    padding: z.number().int().min(1).max(10).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
 
 @Controller('api/v1/companies')
 export class CompanyController {
@@ -144,6 +175,141 @@ export class CompanyController {
         });
 
         return registration;
+      },
+    );
+  }
+
+  @Patch(':id')
+  @RequirePermission('company:update')
+  async update(
+    @Param('id') id: string,
+    @Body(zodBody(updateCompanySchema)) input: z.infer<typeof updateCompanySchema>,
+  ) {
+    const principal = this.principal();
+
+    return this.db.withScope(
+      { organizationId: principal.organizationId, companyId: id, userId: principal.userId },
+      async (tx) => {
+        const existing = await tx.company.findFirst({ where: { id }, select: { id: true } });
+        if (!existing) throw new NotFoundError('That company');
+
+        const company = await tx.company.update({
+          where: { id },
+          data: {
+            ...(input.legalName !== undefined ? { legalName: input.legalName } : {}),
+            ...(input.tradeName !== undefined ? { tradeName: input.tradeName } : {}),
+            ...(input.industry !== undefined ? { industry: input.industry } : {}),
+            ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+            ...(input.valuationMethod !== undefined ? { valuationMethod: input.valuationMethod } : {}),
+            ...(input.roundingPolicy !== undefined ? { roundingPolicy: input.roundingPolicy } : {}),
+            ...(input.branding !== undefined ? { branding: input.branding as never } : {}),
+            updatedBy: principal.userId,
+          },
+          select: {
+            id: true,
+            legalName: true,
+            tradeName: true,
+            industry: true,
+            timezone: true,
+            valuationMethod: true,
+            roundingPolicy: true,
+            branding: true,
+          },
+        });
+
+        return company;
+      },
+    );
+  }
+
+  /**
+   * Numbering series.
+   *
+   * Editable, with one thing that is not: `nextNumber`. Rule 46 wants a
+   * consecutive run within the financial year, and letting someone set the
+   * counter by hand is how a gap or a duplicate appears in a series an officer
+   * will later ask about. The prefix and padding are cosmetic and may change;
+   * the sequence is not.
+   */
+  @Get(':id/numbering')
+  @RequirePermission('company:read')
+  async numbering(@Param('id') id: string) {
+    const principal = this.principal();
+
+    return this.db.withScope(
+      { organizationId: principal.organizationId, companyId: id, userId: principal.userId },
+      async (tx) => {
+        const series = await tx.numberingSeries.findMany({
+          orderBy: [{ kind: 'asc' }],
+          select: {
+            id: true,
+            kind: true,
+            prefix: true,
+            suffix: true,
+            padding: true,
+            nextNumber: true,
+            resetPolicy: true,
+            isActive: true,
+            financialYear: { select: { label: true } },
+          },
+        });
+
+        return {
+          items: series.map((s) => ({
+            ...s,
+            // BigInt does not survive JSON.
+            nextNumber: Number(s.nextNumber),
+            financialYear: s.financialYear.label,
+            preview: `${s.prefix}${String(s.nextNumber).padStart(s.padding, '0')}${s.suffix}`,
+          })),
+        };
+      },
+    );
+  }
+
+  @Patch(':id/numbering/:seriesId')
+  @RequirePermission('company:update')
+  async updateNumbering(
+    @Param('id') id: string,
+    @Param('seriesId') seriesId: string,
+    @Body(zodBody(updateSeriesSchema)) input: z.infer<typeof updateSeriesSchema>,
+  ) {
+    const principal = this.principal();
+
+    return this.db.withScope(
+      { organizationId: principal.organizationId, companyId: id, userId: principal.userId },
+      async (tx) => {
+        const series = await tx.numberingSeries.findFirst({
+          where: { id: seriesId },
+          select: { id: true, nextNumber: true },
+        });
+        if (!series) throw new NotFoundError('That numbering series');
+
+        /**
+         * Changing a prefix mid-year is legitimate — a company rebrands, a
+         * branch opens — but it must not be done silently once documents carry
+         * the old one, because two prefixes in one series look like two
+         * series to anyone auditing it.
+         */
+        if (input.prefix !== undefined && series.nextNumber > 1n) {
+          throw new ConflictError(
+            'Documents have already been issued on this series, so its prefix cannot change ' +
+              'mid-year. Change it at the start of the next financial year, when the series resets.',
+          );
+        }
+
+        const updated = await tx.numberingSeries.update({
+          where: { id: seriesId },
+          data: {
+            ...(input.prefix !== undefined ? { prefix: input.prefix } : {}),
+            ...(input.suffix !== undefined ? { suffix: input.suffix } : {}),
+            ...(input.padding !== undefined ? { padding: input.padding } : {}),
+            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          },
+          select: { id: true, prefix: true, suffix: true, padding: true, isActive: true },
+        });
+
+        return updated;
       },
     );
   }

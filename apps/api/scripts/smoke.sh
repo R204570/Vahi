@@ -355,6 +355,17 @@ check "a code from the sealed secret verifies" 'backupCodes' "$CONFIRM"
 
 BADCODE=$(api POST /auth/mfa/confirm '{"totp": "000000"}')
 check "a wrong code is refused" 'not right' "$BADCODE"
+
+# Enrolling used to revoke every session including the one doing the enrolling,
+# so turning on 2FA logged you out of the screen you were standing on.
+check "the enrolling session survives"   '200'               "$(status GET /auth/context)"
+check "and context reports it is on"     '"mfaEnabled":true' "$(api GET /auth/context)"
+
+# The device list and the enrolment endpoints both existed with no screen
+# reaching them until the settings page was built.
+DEVICES=$(api GET /auth/devices)
+check "the signed-in device list reads"  '[' "$DEVICES"
+check "and shows this session"           'true' "$(json "$DEVICES" 'd.length >= 1')"
 echo
 
 # --- password reset (SEC: no account enumeration) ----------------------------
@@ -362,8 +373,18 @@ echo
 # A "no such user" here is a free enumeration oracle: point it at a list of
 # addresses and it reports which companies use Vahi.
 echo "Password reset"
-check "a reset for a known address is accepted"   '204' "$(status POST /auth/forgot-password "{\"email\": \"$EMAIL\"}")"
-check "a reset for an unknown address looks the same" '204'   "$(status POST /auth/forgot-password '{"email": "definitely-nobody@vahi.test"}')"
+KNOWN=$(status POST /auth/forgot-password "{\"email\": \"$EMAIL\"}")
+if [[ "$KNOWN" == "429" ]]; then
+  # Five per fifteen minutes per IP, and each run of this suite spends two of
+  # them. Three runs back to back exhausts the budget, which is the limiter
+  # working — reporting it as a failure sends the next reader hunting a bug in
+  # the reset path that is not there.
+  printf '  [33mskip[0m  reset checks — the per-IP limiter is in force from an earlier run
+'
+else
+  check "a reset for a known address is accepted"   '204' "$KNOWN"
+  check "a reset for an unknown address looks the same" '204'   "$(status POST /auth/forgot-password '{"email": "definitely-nobody@vahi.test"}')"
+fi
 check "a junk reset token is refused" '"valid":false'   "$(api GET '/auth/reset-password/check?token=not-a-real-token-at-all')"
 echo
 
@@ -488,6 +509,33 @@ check "and agrees with the P and L"      'true'   "$(node -e "const a=JSON.parse
 AGE=$(api GET "/reports/receivables-ageing?to=2026-03-31")
 check "receivables ageing runs"          '"title":"Receivables ageing"' "$AGE"
 check "and buckets what is outstanding"  'Sunrise Garments'             "$AGE"
+echo
+
+# --- settings ----------------------------------------------------------------
+# Everything a company can change about itself after onboarding. Until now a
+# GSTIN could only be added while signing up, and nobody could turn on 2FA.
+echo "Settings"
+
+UPDATED=$(api PATCH "/companies/$COMPANY_ID" '{"tradeName": "Vahi Books", "industry": "Textiles"}')
+check "the trade name can be changed"    '"tradeName":"Vahi Books"'  "$UPDATED"
+check "and reads back on the company"    'Vahi Books'                "$(api GET "/companies/$COMPANY_ID")"
+check "a blank legal name is refused"      '422'  "$(status PATCH "/companies/$COMPANY_ID" '{"legalName": ""}')"
+
+SERIES=$(api GET "/companies/$COMPANY_ID/numbering")
+check "numbering series are listed"      '"items"'        "$SERIES"
+check "with a preview of the next number" '"preview"'     "$SERIES"
+# Invoices have been posted above, so this series has issued something.
+SERIES_ID=$(json "$SERIES" 'd.items.find(s => s.kind === "sales_invoice").id')
+ISSUED=$(json "$SERIES" 'd.items.find(s => s.kind === "sales_invoice").nextNumber')
+check "the sales series has issued numbers" 'true' "$(node -e "process.stdout.write(String($ISSUED > 1))")"
+
+check "its prefix cannot change mid-year" 'cannot change'   "$(api PATCH "/companies/$COMPANY_ID/numbering/$SERIES_ID" '{"prefix": "NEW/"}')"
+check "padding still can"                 '"padding":6'   "$(api PATCH "/companies/$COMPANY_ID/numbering/$SERIES_ID" '{"padding": 6}')"
+# Not merely ignored — refused. A 200 that silently dropped it would tell the
+# caller the counter had moved.
+check "nextNumber is refused, not stripped" '422'   "$(status PATCH "/companies/$COMPANY_ID/numbering/$SERIES_ID" '{"nextNumber": 500}')"
+check "and the counter did not move"        "$ISSUED"   "$(json "$(api GET "/companies/$COMPANY_ID/numbering")" 'd.items.find(s => s.kind === "sales_invoice").nextNumber')"
+check "an unknown series is a 404"        '404'   "$(status PATCH "/companies/$COMPANY_ID/numbering/00000000-0000-0000-0000-000000000000" '{"padding": 4}')"
 echo
 
 # --- session -----------------------------------------------------------------
