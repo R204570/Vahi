@@ -1,0 +1,57 @@
+Vahi — Ledger OS
+Copyright (c) 2026 Raj Patel. All rights reserved.
+
+PROPRIETARY AND CONFIDENTIAL
+
+This software, its source code, documentation, database schema, design
+materials and all associated materials (together, the "Software") are the
+proprietary and confidential property of the copyright holder.
+
+The Software is published in a publicly readable repository for reference,
+transparency and evaluation. Publication does not place the Software in the
+public domain and does not grant any licence to it. No licence, right or
+interest in the Software is granted, whether express, implied, by estoppel or
+otherwise, except by a separate written agreement signed by the copyright
+holder.
+
+Without prior written permission from the copyright holder, you MAY NOT:
+
+  1. copy, reproduce or store the Software, in whole or in part, other than
+     the transient copy your browser or Git client makes while reading it;
+  2. use the Software, or any part of it, in any product, service or internal
+     system, whether commercial or non-commercial;
+  3. modify the Software or create derivative works from it;
+  4. distribute, publish, sublicense, sell, rent, lease or otherwise transfer
+     the Software or access to it;
+  5. remove, obscure or alter any copyright, trademark or other proprietary
+     notice contained in the Software.
+
+You MAY read the Software and discuss it, including quoting short excerpts for
+the purposes of commentary, review, teaching, scholarship or reporting, to the
+extent such use is permitted by applicable law without a licence.
+
+THIRD-PARTY COMPONENTS
+
+The Software depends on third-party open-source components, each governed by
+its own licence. Those licences apply to those components and are unaffected by
+this notice. Nothing here restricts any right you hold under them.
+
+NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT.
+
+THE SOFTWARE IS NOT CERTIFIED ACCOUNTING, TAX OR LEGAL ADVICE. Statutory
+behaviour, tax rates, return formats and filing rules change, and any figure,
+computation, return or filing produced by the Software must be reviewed by a
+qualified professional before it is relied upon or submitted to any authority.
+
+LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+For licensing enquiries, contact the copyright holder.
