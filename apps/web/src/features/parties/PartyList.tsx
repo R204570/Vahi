@@ -8,6 +8,7 @@ import { Icons } from '../../ui/primitives/Icon.tsx';
 import { Money } from '../../ui/primitives/Money.tsx';
 import { PageHeader } from '../../ui/primitives/PageHeader.tsx';
 import { Surface } from '../../ui/primitives/Surface.tsx';
+import { SearchInput } from '../../ui/primitives/SearchInput.tsx';
 import { Table, type Column } from '../../ui/primitives/Table.tsx';
 
 interface PartyRow {
@@ -92,13 +93,7 @@ export function PartyList() {
 
       <Surface role="table-card">
         <Surface role="toolbar">
-          <input
-            className="sr-only"
-            id="party-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search parties"
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search parties…" />
           <Button size="sm" variant={role === null ? 'primary' : 'ghost'} onClick={() => setRole(null)}>
             All
           </Button>

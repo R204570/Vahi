@@ -1,6 +1,8 @@
 import type { FeatureRegistration } from '../../app/registry.ts';
 import { Icons } from '../../ui/primitives/Icon.tsx';
+import { InvoiceEditor } from './InvoiceEditor.tsx';
 import { InvoiceList } from './InvoiceList.tsx';
+import { invoiceNewSkin } from './skin/invoice-new.skin.ts';
 import { invoicesSkin } from './skin/invoices.skin.ts';
 
 /**
@@ -11,12 +13,20 @@ import { invoicesSkin } from './skin/invoices.skin.ts';
  * in the shell mentions invoices, so nothing in the shell needs changing.
  */
 export const register: FeatureRegistration = (r) => {
-  r.routes({
-    path: '/app/invoices',
-    page: 'invoices',
-    component: InvoiceList,
-    permission: 'invoice:read',
-  });
+  r.routes(
+    {
+      path: '/app/invoices',
+      page: 'invoices',
+      component: InvoiceList,
+      permission: 'invoice:read',
+    },
+    {
+      path: '/app/invoices/new',
+      page: 'invoice-new',
+      component: InvoiceEditor,
+      permission: 'invoice:create',
+    },
+  );
 
   r.nav({
     id: 'invoices',
@@ -48,4 +58,5 @@ export const register: FeatureRegistration = (r) => {
   );
 
   r.skin(invoicesSkin);
+  r.skin(invoiceNewSkin);
 };

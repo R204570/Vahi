@@ -1,4 +1,5 @@
-import { Money, type TaxComponent } from '@vahi/contracts';
+import { Money } from './money.js';
+import type { TaxComponent } from './ledger.js';
 
 /**
  * GST computation. Pure: no database, no framework, no clock.
@@ -7,6 +8,14 @@ import { Money, type TaxComponent } from '@vahi/contracts';
  * billing, purchases and gst-compliance. That is why every input it needs is a
  * parameter: the moment it reaches out for a rate, it stops being testable and
  * starts being a source of "the figures changed and nobody knows why".
+ *
+ * It lives in @vahi/contracts rather than in the API because the invoice editor
+ * needs a live preview as the user types. The alternatives were both worse: a
+ * second implementation in the browser would drift from this one, and the drift
+ * would show up as a total that changed when the user pressed Save; asking the
+ * server on every keystroke would make tax computation a network-latency
+ * problem. Being pure is exactly what makes it portable — the API's tax-engine
+ * module re-exports it, so its boundary and the dependency rules are unchanged.
  */
 
 export interface TaxableLine {
@@ -79,14 +88,30 @@ export function resolveSupplyType(context: SupplyContext): DocumentTaxResult['su
   return context.supplierStateCode === context.placeOfSupply ? 'intra_state' : 'inter_state';
 }
 
+/** Returns the value only when it is present and non-zero. */
+function toAmount(value: string | undefined): string | null {
+  if (value === undefined || value === null || value.trim() === '') return null;
+  return Number(value) === 0 ? null : value;
+}
+
 export function computeLine(line: TaxableLine, context: SupplyContext): LineTaxResult {
   const quantity = line.quantity;
   const gross = Money.of(line.rate).times(quantity);
 
-  const discount = line.discountAmount
-    ? Money.of(line.discountAmount)
-    : line.discountPct
-      ? gross.percent(line.discountPct)
+  /**
+   * An explicit amount wins over a percentage, but only when it is actually an
+   * amount. Testing `line.discountAmount` for truthiness looked right and was
+   * not: callers send the *string* `'0'` when there is no flat discount, and
+   * `'0'` is truthy, so a 5% line discount was silently dropped and the
+   * customer charged full price. Compare the value, not the presence.
+   */
+  const flat = toAmount(line.discountAmount);
+  const percentage = toAmount(line.discountPct);
+
+  const discount = flat
+    ? Money.of(flat)
+    : percentage
+      ? gross.percent(percentage)
       : Money.zero();
 
   const netOfDiscount = gross.minus(discount);

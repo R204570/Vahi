@@ -12,4 +12,5 @@ export * from './fiscal.js';
 export * from './permissions.js';
 export * from './http.js';
 export * from './ledger.js';
+export * from './gst.js';
 export * from './auth.js';

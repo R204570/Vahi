@@ -3,6 +3,7 @@ import { VOUCHER_KIND_LABELS, type VoucherKind } from '@vahi/contracts';
 import { useState } from 'react';
 import { useKeys } from '../../app/session.tsx';
 import { api } from '../../lib/api.ts';
+import { Link } from '../../ui/primitives/Link.tsx';
 import { Badge, statusLabel, statusTone } from '../../ui/primitives/Badge.tsx';
 import { Button } from '../../ui/primitives/Button.tsx';
 import { Icons } from '../../ui/primitives/Icon.tsx';
@@ -96,9 +97,11 @@ export function InvoiceList() {
         count={rows.length}
         subtitle="Sales documents · current financial year"
         actions={
-          <Button variant="primary" icon={<Icons.plus size={14} />} kbd="N">
-            New invoice
-          </Button>
+          <Link to="/app/invoices/new">
+            <Button variant="primary" icon={<Icons.plus size={14} />} kbd="N">
+              New invoice
+            </Button>
+          </Link>
         }
       />
 
@@ -127,9 +130,11 @@ export function InvoiceList() {
                 Raise your first one and it will be numbered, taxed and posted to the
                 ledger in a single step.
               </p>
-              <Button variant="primary" icon={<Icons.plus size={14} />}>
-                New invoice
-              </Button>
+              <Link to="/app/invoices/new">
+                <Button variant="primary" icon={<Icons.plus size={14} />}>
+                  New invoice
+                </Button>
+              </Link>
             </>
           }
         />

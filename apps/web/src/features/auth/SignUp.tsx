@@ -32,9 +32,9 @@ export function SignUp() {
       }
       return api.post<{ ok: boolean }>('/auth/register', parsed.data);
     },
-    // Straight into the app. Onboarding runs there, where they can already see
-    // what they are setting up rather than filling in a form about nothing.
-    onSuccess: () => window.location.assign('/app'),
+    // Into onboarding: a brand-new account has no company, so the dashboard
+    // would greet them with empty figures and no obvious next step.
+    onSuccess: () => window.location.assign('/onboarding'),
     onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
   });
 
