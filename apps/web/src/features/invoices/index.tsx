@@ -12,7 +12,7 @@ import { invoicesSkin } from './skin/invoices.skin.ts';
  */
 export const register: FeatureRegistration = (r) => {
   r.routes({
-    path: '/invoices',
+    path: '/app/invoices',
     page: 'invoices',
     component: InvoiceList,
     permission: 'invoice:read',
@@ -22,7 +22,7 @@ export const register: FeatureRegistration = (r) => {
     id: 'invoices',
     section: 'Billing',
     label: 'Invoices',
-    to: '/invoices',
+    to: '/app/invoices',
     icon: <Icons.invoice size={14} />,
     kbd: 'G I',
     permission: 'invoice:read',
@@ -35,7 +35,7 @@ export const register: FeatureRegistration = (r) => {
       label: 'Go to invoices',
       kbd: 'G I',
       permission: 'invoice:read',
-      run: (navigate) => navigate('/invoices'),
+      run: (navigate) => navigate('/app/invoices'),
     },
     {
       id: 'invoices.new',
@@ -43,7 +43,7 @@ export const register: FeatureRegistration = (r) => {
       hint: 'Raise a tax invoice',
       kbd: 'N',
       permission: 'invoice:create',
-      run: (navigate) => navigate('/invoices/new'),
+      run: (navigate) => navigate('/app/invoices/new'),
     },
   );
 

@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 4) · API: 20 routes · 63 tests · 43 HTTP checks ·
-11 invariant · 9 RLS. Web: builds, typechecks, 0 raw-design-value violations.
+Last reviewed: 2026-08-26 (session 5) · API: 23 routes · 63 tests · 46 HTTP checks ·
+11 invariant · 9 RLS. Web: 11 routes, builds, 0 raw-design-value violations.
 
 ---
 
@@ -41,12 +41,16 @@ a reader would reasonably assume the control is active. It is not.
 | # | P | Issue |
 |---|---|---|
 | W1 | **P2** | **The invoice editor does not exist.** `POST /invoices` works and the list renders, but there is no form to raise one — the "New invoice" buttons are inert. The line editor, party picker and live tax preview are the next real piece of work. |
-| W2 | **P2** | **Onboarding is a dead link.** Registration redirects to `/onboarding`, which is not a registered route, so a new user lands on a 404 immediately after signing up. Either build the six-step wizard (PRD §6.3) or redirect to `/` and provision the company from the dashboard. |
+| W2 | **P3** | **No onboarding wizard.** Registration now lands on `/app` rather than a 404, but the six-step wizard (PRD §6.3 — Business, GSTIN, Numbering, Import, Team, Plan) does not exist. A new user reaches a dashboard with no company and no obvious next step. |
 | W3 | **P3** | **The command palette is a button that does nothing.** ⌘K is rendered in the topbar and `r.commands()` entries are collected, but nothing consumes them. The registry side is done; the dialog is not. |
 | W4 | **P3** | **No dashboard widgets are registered.** `allWidgets()` is wired through to the grid and returns an empty list, so the section never renders. The extension point works; nothing extends it yet. |
 | W5 | **P3** | **Dashboard KPIs are summed on the client.** Honest for now — the figures come from the same documents the Invoices page lists, so the two cannot disagree — but it fetches every invoice to add four numbers. Needs a read model (Architecture §7.1) once document counts are real. |
 | W6 | **P3** | **Party search input is visually hidden.** The `q` filter is wired to the API and the input carries `sr-only`, so it works for a screen reader and is invisible to everyone else. Needs a real search field in the toolbar. |
 | W7 | **P3** | **No visual regression snapshots.** TR-3.4.7 wants every page captured in light and dark at three viewports, so a skin change shows a diff on exactly the intended page. Nothing captures them, so MOD-4 cannot be verified. |
+| W9 | **P3** | **Four public pages are missing.** PRD §6.1 lists eight; home, product, pricing and security exist. `gst`, `integrations`, `cas` (for CAs) and `contact` (book a demo) do not. |
+| W10 | **P3** | **The marketing statistics are invented.** "4,200+ businesses", "₹1,840 cr invoiced", "99.98% IRN success" and the testimonial on the landing page are placeholders. They must be replaced with real figures or removed before the site is public — an accounting product that overstates on its own landing page has a credibility problem it cannot recover from. |
+| W11 | **P3** | **`/terms`, `/privacy` and `/dpa` are dead links** in the site footer and on the sign-up consent checkbox. A consent checkbox pointing at a 404 is not consent. |
+| W12 | **P4** | **Route paths are not type-checked.** The route tree is built from the registry at start-up, so TanStack has no literal paths to type against and `to` narrows to `'/'`. `ui/primitives/Link.tsx` holds the single cast that makes navigation compile; a typo in a path renders NotFound rather than failing the build. |
 | W8 | **P4** | **Geist and Geist Mono are not self-hosted.** The stacks fall back to system faces, so nothing breaks, but the intended typography is not what renders. SEC-3.2 forbids a CDN, so the files need to be vendored. |
 
 ### Infrastructure and process
@@ -80,6 +84,9 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (5) | **There was no public site at all** — the app opened straight onto an auth-gated dashboard. PRD §6.1 specifies eight marketing pages and §6.2 a full authentication set; neither existed. Added the landing, product, pricing and security pages, moved the application under `/app`, and split authentication into sign-in, sign-up, forgot-password and reset-password. |
+| 2026-08-26 (5) | **Password reset did not exist** (W2's real cause). No endpoint, no token, no mailer. Added `POST /auth/forgot-password`, `/auth/reset-password` and a token check, reusing `otp_challenges` rather than adding a table. The response is identical for known and unknown addresses — anything else is a free account-enumeration oracle. |
+| 2026-08-26 (5) | **Two CSS modules were silently missing** — heredocs that ran before their directory existed. The build caught it; nothing else would have. |
 | 2026-08-26 (4) | **`vite` was installed twice** — v5 hoisted at the root by vitest 2, v6 nested in the web app — which made the plugin types incompatible with the config consuming them. Upgraded vitest to 3, declared `vite` once at the root, and dropped the unused `@tanstack/router-plugin`. |
 | 2026-08-26 (3) | **A retried invoice POST posted twice** (C2). No idempotency, despite the table and the CORS header existing — so a network timeout on `POST /invoices` left the client unable to retry safely. Now claim-then-execute: the key is inserted as `pending` before the handler runs, so the primary key itself arbitrates the race and two concurrent requests with one key cannot both post. Reusing a key with a *different* body is refused rather than silently returning the first response. |
 | 2026-08-26 (3) | **CSRF was half-implemented** (S4). The token cookie was issued and never checked. Now a double-submit guard on cookie-authenticated mutations only — a bearer token is not attached automatically by a browser, so it is not forgeable this way and does not need the check. |

@@ -1,0 +1,155 @@
+/* ===========================================================================
+   The public site's palette.
+
+   Deliberately not the app's. The application is graphite, dense and
+   instrumental — a tool you are inside all day. The marketing site is navy on
+   paper, roomier, with larger type: a document you read once while deciding
+   whether to trust us with your books.
+
+   This is the token system doing what it was built for. The site redefines
+   *layer 2* under `[data-context='site']` and every component below it —
+   Surface, Button, Field, Badge — renders in the new palette without a single
+   change. One design system, two voices.
+   =========================================================================== */
+
+[data-context='site'] {
+  /* --- navy: authority without heaviness ---------------------------------- */
+  --navy: #0e1a2b;
+  --navy-2: #16263c;
+  --navy-3: #1e3350;
+
+  --paper: #f6f7f9;
+  --paper-2: #eef0f4;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: var(--paper);
+  --surface-raised: #ffffff;
+  --surface-sunken: var(--paper-2);
+
+  --ink: var(--navy);
+  --ink-2: #465468;
+  --ink-3: #6f7b8d;
+  --ink-4: #a3adbb;
+  --ink-inverse: #ffffff;
+
+  --rule: #dfe3ea;
+  --rule-strong: #c9d0da;
+  --rule-focus: var(--navy);
+
+  --accent: #2f5d8a;
+  --accent-soft: #e8eef5;
+
+  --pos: oklch(0.5 0.1 155);
+  --pos-soft: oklch(0.95 0.03 155);
+  --warn: oklch(0.62 0.12 75);
+  --warn-soft: oklch(0.96 0.04 75);
+  --neg: oklch(0.53 0.17 25);
+  --neg-soft: oklch(0.96 0.03 25);
+
+  --action: var(--navy);
+  --action-ink: #ffffff;
+  --action-hover: var(--navy-3);
+  --focus-ring: var(--accent);
+
+  /* Reading text, not table text. */
+  --text-body: 15px;
+  --control-h: 38px;
+  --control-pad-x: 16px;
+
+  --site-max: 1180px;
+  --site-gutter: var(--space-12);
+
+  color: var(--ink);
+  background: var(--bg);
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+
+/* ---------------------------------------------------------------------------
+   The site keeps one appearance in both themes.
+
+   Not laziness: a marketing page is a first impression and a piece of
+   positioning, and it should look the same in every screenshot, every shared
+   link and every browser regardless of what the reader's operating system
+   prefers. The application, which people live in, respects the preference.
+   --------------------------------------------------------------------------- */
+[data-theme='dark'] [data-context='site'],
+[data-context='site'][data-theme='dark'] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: var(--navy);
+  --ink-2: #465468;
+  --rule: #dfe3ea;
+}
+
+/* --- layout helpers, used only by site pages ----------------------------- */
+.site-wrap {
+  max-width: var(--site-max);
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+  width: 100%;
+}
+
+.site-section {
+  padding: var(--space-20) 0;
+  border-top: var(--border-hairline) solid var(--rule);
+}
+
+.site-section[data-tone='paper'] {
+  background: var(--paper);
+}
+
+.site-section[data-tone='navy'] {
+  background: var(--navy);
+  color: #e8ecf2;
+  border-top: 0;
+}
+
+.site-section[data-tone='navy'] .site-eyebrow {
+  color: #8895a8;
+}
+
+.site-section[data-tone='navy'] .site-muted {
+  color: #a9b4c4;
+}
+
+.site-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--text-10-5);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.site-h1 {
+  font-size: clamp(34px, 4.4vw, 54px);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  font-weight: var(--weight-medium);
+  margin: 0;
+}
+
+.site-h2 {
+  font-size: clamp(26px, 2.6vw, 34px);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  font-weight: var(--weight-medium);
+  margin: 0;
+}
+
+.site-lead {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+.site-muted { color: var(--ink-2); }
+.site-dim { color: var(--ink-3); }
+
+.site-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: var(--weight-regular);
+}

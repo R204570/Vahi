@@ -4,15 +4,18 @@ import {
   Get,
   HttpCode,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   mfaEnrolConfirmSchema,
   registerSchema,
+  resetPasswordSchema,
   type AuthContext,
 } from '@vahi/contracts';
 import type { Request, Response } from 'express';
@@ -33,6 +36,7 @@ import { currentPrincipal } from '../../../kernel/http/request-context.js';
 import { AUDIT_PORT, type AuditPort } from '../../../kernel/ports/audit.port.js';
 import { zodBody } from '../../../kernel/http/zod.pipe.js';
 import { AuthService } from '../application/auth.service.js';
+import { PasswordResetService } from '../application/password-reset.service.js';
 import { SessionService, type IssuedSession } from '../application/session.service.js';
 
 @Controller('api/v1/auth')
@@ -43,6 +47,7 @@ export class AuthController {
     private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    private readonly reset: PasswordResetService,
   ) {}
 
   @Public()
@@ -138,6 +143,56 @@ export class AuthController {
       });
     }
     this.clearCookies(res);
+  }
+
+  /**
+   * Always 204, whether or not the address has an account (see the service).
+   * Rate limited per IP, because an endpoint that sends mail on request is one
+   * an attacker will happily use to send a great deal of mail.
+   */
+  @Public()
+  @CsrfExempt()
+  @RateLimit({ limit: 5, windowSeconds: 900, byIp: true })
+  @Post('forgot-password')
+  @HttpCode(204)
+  async forgotPassword(@Body(zodBody(forgotPasswordSchema)) input: { email: string }) {
+    await this.reset.request(input.email);
+    await this.audit.record({
+      action: 'auth:password_reset_requested',
+      entityType: 'user',
+      // The address is not recorded: an audit record naming who forgot their
+      // password is a list of accounts worth attacking.
+      actor: { userId: null, organizationId: null, companyId: null, roles: [] },
+    });
+  }
+
+  /** Whether a reset link is still live, so the form can say so up front. */
+  @Public()
+  @CsrfExempt()
+  @RateLimit(RATE_LIMITS.auth)
+  @Get('reset-password/check')
+  async checkResetToken(@Query('token') token?: string) {
+    return { valid: token ? await this.reset.isTokenValid(token) : false };
+  }
+
+  @Public()
+  @CsrfExempt()
+  @RateLimit(RATE_LIMITS.auth)
+  @Post('reset-password')
+  @HttpCode(204)
+  async resetPassword(
+    @Body(zodBody(resetPasswordSchema)) input: { token: string; newPassword: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.reset.reset(input.token, input.newPassword);
+    // Every session was revoked, including any this browser held.
+    this.clearCookies(res);
+
+    await this.audit.record({
+      action: 'auth:password_reset',
+      entityType: 'user',
+      actor: { userId: null, organizationId: null, companyId: null, roles: [] },
+    });
   }
 
   /** The bootstrap call the app shell makes on load. */

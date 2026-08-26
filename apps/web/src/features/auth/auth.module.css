@@ -1,0 +1,46 @@
+.fields { display: grid; gap: var(--field-gap); }
+
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); }
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-13);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.checkbox input { accent-color: var(--action); }
+
+.link { font-size: var(--text-13); color: var(--accent); }
+.link:hover { color: var(--navy); text-decoration: underline; text-underline-offset: var(--space-1); }
+
+.error {
+  font-size: var(--text-13);
+  color: var(--neg);
+  background: var(--neg-soft);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-sm);
+  line-height: var(--leading-snug);
+}
+
+.notice {
+  font-size: var(--text-13);
+  color: var(--ink-2);
+  background: var(--accent-soft);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.terms { font-size: var(--text-12); color: var(--ink-3); line-height: var(--leading-relaxed); }
+.terms a { color: var(--accent); }
+
+/* A meter that reports length rather than a score: length is what the policy
+   actually enforces, and a green "strong" badge on a 12-character dictionary
+   word teaches exactly the wrong lesson. */
+.meter { display: grid; gap: var(--space-3); }
+.meterTrack { height: var(--space-1); background: var(--rule); border-radius: var(--radius-full); overflow: hidden; }
+.meterFill { height: 100%; background: var(--pos); transition: width var(--duration-normal) var(--ease-out); }
+.meterFill[data-weak='true'] { background: var(--warn); }
+.meterNote { font-size: var(--text-11); color: var(--ink-3); }

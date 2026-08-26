@@ -9,7 +9,7 @@ import { PartyList } from './PartyList.tsx';
  */
 export const register: FeatureRegistration = (r) => {
   r.routes({
-    path: '/parties',
+    path: '/app/parties',
     page: 'parties',
     component: PartyList,
     permission: 'party:read',
@@ -19,7 +19,7 @@ export const register: FeatureRegistration = (r) => {
     id: 'parties',
     section: 'Masters',
     label: 'Parties',
-    to: '/parties',
+    to: '/app/parties',
     icon: <Icons.parties size={14} />,
     kbd: 'G P',
     permission: 'party:read',
@@ -31,6 +31,6 @@ export const register: FeatureRegistration = (r) => {
     label: 'Go to parties',
     kbd: 'G P',
     permission: 'party:read',
-    run: (navigate) => navigate('/parties'),
+    run: (navigate) => navigate('/app/parties'),
   });
 };
