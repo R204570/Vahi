@@ -95,3 +95,28 @@
 
 .totalsFigures { display: flex; gap: var(--space-8); }
 .totalsFigures > * { width: 16ch; text-align: right; }
+
+/* ---- statement structure ---------------------------------------------------
+   A profit and loss account or a balance sheet is a document with headings,
+   subtotals and a result. Rendering all of it as ordinary table rows turns a
+   statement into a list of numbers. */
+[data-row-kind='heading'] {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+}
+
+[data-row-kind='subtotal'] { font-weight: var(--weight-medium); color: var(--ink); }
+
+[data-row-kind='total'] {
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+[data-row-kind='result'] {
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+  font-size: var(--text-14);
+}

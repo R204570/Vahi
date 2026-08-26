@@ -7,13 +7,13 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-26 (session 10)
+**Last updated:** 2026-08-26 (session 11)
 
 | | |
 |---|---|
 | Release target | **R1 — Books that balance** |
 | R1 exit criterion | *A CA can audit a month of entries and the trial balance ties* |
-| Status against it | **Met, for the ledger.** A month of sales, purchases and receipts posts, settles, and the trial balance ties across all of it. What a CA still lacks is the *readable* form — a P&L and a balance sheet — not the underlying correctness. |
+| Status against it | **Met.** A month of sales, purchases and receipts posts, settles and ties; the profit and loss account, the balance sheet and receivables ageing all read from that same ledger. A CA can audit the month and the trial balance ties. |
 
 ---
 
@@ -29,8 +29,9 @@ A full cycle now works: raise an invoice, record the supplier bill behind it,
 receive the money, watch the receivable fall and the cash rise — with the trial
 balance tying at every step.
 
-What R1 still lacks is the readable form of all this. The ledger is right; the
-P&L and balance sheet that a CA actually reads do not exist yet.
+The statements read from that same ledger: a profit and loss account, a balance
+sheet that balances because the result for the year sits inside equity, and a
+receivables ageing that says who to telephone this afternoon.
 
 ---
 
@@ -42,9 +43,9 @@ Every number here is produced by a command, not by counting by hand.
 |---|---|---|
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
-| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 92 modules |
-| Unit + integration | `npm test` | 83 passing |
-| HTTP, against a running API | `npm run smoke` | 79 passing |
+| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 96 modules |
+| Unit + integration | `npm test` | 92 passing |
+| HTTP, against a running API | `npm run smoke` | 89 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -73,7 +74,7 @@ usable but incomplete, with the gap named. **Not started** is honest.
 | F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
 | F10 | Banking and reconciliation | **Not started** | — |
 | F11 | GST compliance | **Not started** | The tax engine and effective-dated rates are built and tested; returns, IRN and e-way bills are not. |
-| F12 | Reports | **Partial** | Trial balance, registry-driven, with CSV export and an as-at date. It ties over real postings and says so; if it ever does not, it reports that a constraint was bypassed rather than showing a difference. Missing: P&L, balance sheet, party ageing, GST registers. |
+| F12 | Reports | **Built** | Trial balance, profit and loss, balance sheet and receivables ageing — all through the registry, all with CSV export, each declaring the period it measures so the controls follow. Grouped by the Schedule III heads the chart of accounts has carried since provisioning. Missing: GST registers, cash flow, the working-paper pack. |
 | F13 | Fixed assets | **Not started** | — |
 | F14 | Settings | **Not started** | No settings surface at all; GSTINs can only be added during onboarding. |
 | F15 | CA practice console | **Not started** | `practice_authorizations` exists in the schema, unused. |
@@ -95,7 +96,7 @@ above took longer than a feature-first build would have.
 |---|---|
 | MOD-1 — disable each module in turn, app still boots | **Not automated.** `DISABLED_MODULES` is implemented and the registries withdraw cleanly; nothing runs the matrix. |
 | MOD-2 — add a voucher type at runtime and post it | **Passing.** A synthetic type is registered mid-test and posts through the engine unchanged. |
-| MOD-3 — add a report via the registry | **Mechanism built.** `ReportRegistry` exists, the trial balance arrives through it, and the index and permission gating are both generated from it. Not yet automated as a runtime-addition test. |
+| MOD-3 — add a report via the registry | **Demonstrated.** Four reports now arrive through the registry, and adding the last three changed no controller, no route and no page — the index, the permission gating, the CSV export and the period controls are all generated. Still not automated as a runtime-addition test. |
 | MOD-4 — apply a page skin, diff appears on one page | **Not automated.** The mechanism works; there is no visual regression harness. |
 | MOD-5 — zero boundary violations | **Passing**, in CI-ready form. |
 | MOD-6 — zero raw design values | **Passing.** |
@@ -146,16 +147,21 @@ guards the gap.
 
 In the order that unblocks the most:
 
-1. **P&L and balance sheet.** The trial balance proves the ledger ties; these
-   are what a CA actually reads. The account groups already carry their
-   Schedule III heads, so the grouping work is done.
-2. **Receivables ageing.** The buckets are one query away — `outstanding` and
-   `overdueDays` are already computed per document — and it is the report a
-   business actually acts on.
-3. **Invoice and bill detail, and PDF.** You can post a document and cannot open
-   it.
-4. **Settings.** A GSTIN can only be added during onboarding; nothing can be
+R1's exit criterion is met. What remains is the work that makes it usable day to
+day, in the order that unblocks the most:
+
+1. **Invoice and bill detail, and PDF.** You can post a document and cannot open
+   it, let alone send it to a customer. The most visible gap left.
+2. **Settings.** A GSTIN can only be added during onboarding; nothing can be
    changed afterwards.
+3. **Supplier payments have no screen.** The voucher type, the API and the
+   allocation logic all handle them; only the receipt side has a UI.
+4. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
+   and tie, which is the whole reason R1 came first.
+
+**AI HSN/SAC lookup (F19) is deliberately last** — it belongs to R5, and a
+suggestion engine over a tax schedule is worth having only once the schedule
+itself is trustworthy.
 
 ---
 

@@ -5,6 +5,9 @@ import {
 } from '../../kernel/registry/permission.registry.js';
 import { ReportRegistry } from '../../kernel/registry/report.registry.js';
 import { ReportController } from './api/report.controller.js';
+import { receivablesAgeingReport } from './domain/ageing.report.js';
+import { balanceSheetReport } from './domain/balance-sheet.report.js';
+import { profitAndLossReport } from './domain/profit-and-loss.report.js';
 import { trialBalanceReport } from './domain/trial-balance.report.js';
 
 const MODULE = 'reporting';
@@ -36,6 +39,11 @@ export class ReportingModule implements OnModuleInit {
       this.permissions.register(permission);
     }
 
+    // Each of these is a file and a line — the registry is what makes that
+    // true, and nothing in the report controller or the reports page changes.
     this.reports.register(trialBalanceReport);
+    this.reports.register(profitAndLossReport);
+    this.reports.register(balanceSheetReport);
+    this.reports.register(receivablesAgeingReport);
   }
 }

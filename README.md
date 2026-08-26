@@ -21,7 +21,7 @@ npm test
 
 npm run dev -w @vahi/api      # API on http://localhost:3001
 npm run dev -w @vahi/web      # App on http://localhost:5173
-npm run smoke                 # 79 checks over real HTTP against the API
+npm run smoke                 # 89 checks over real HTTP against the API
 ```
 
 The web dev server proxies `/api` to the API, so the browser sees one origin.
@@ -80,7 +80,7 @@ Three suites, all of which print a pass/fail table and exit non-zero on failure:
 
 ```bash
 npm run verify:db     # the two SQL suites, against the live database
-npm run smoke         # 79 HTTP checks against a running API
+npm run smoke         # 89 HTTP checks against a running API
 npm run verify:all    # both
 ```
 

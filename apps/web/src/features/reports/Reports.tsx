@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { todayInIst } from '@vahi/contracts';
+import { financialYearOf, todayInIst } from '@vahi/contracts';
 import { useState } from 'react';
 import { useKeys } from '../../app/session.tsx';
 import { api } from '../../lib/api.ts';
@@ -45,20 +45,27 @@ export function Reports() {
   const keys = useKeys();
   const [active, setActive] = useState('trial-balance');
   const [asOf, setAsOf] = useState(todayInIst());
+  // 1 April of the financial year containing today — the period anyone asking
+  // for a profit and loss account means unless they say otherwise.
+  const [from, setFrom] = useState(() => `${financialYearOf(todayInIst()).startYear}-04-01`);
 
   const { data: index } = useQuery({
     queryKey: [...keys.scope, 'reports'],
     queryFn: () => api.get<ReportIndex>('/reports'),
   });
 
-  const { data: report, isPending } = useQuery({
-    queryKey: [...keys.scope, 'report', active, asOf],
-    queryFn: () => api.get<ReportRun>(`/reports/${active}`, { to: asOf }),
-    enabled: Boolean(active),
-  });
-
   const all = index?.groups.flatMap((g) => g.reports) ?? [];
   const current = all.find((r) => r.id === active);
+  // A report declares the period it measures; the controls follow from that
+  // rather than from a list kept in step by hand.
+  const needsRange = current?.period === 'range';
+
+  const { data: report, isPending } = useQuery({
+    queryKey: [...keys.scope, 'report', active, asOf, needsRange ? from : null],
+    queryFn: () =>
+      api.get<ReportRun>(`/reports/${active}`, needsRange ? { from, to: asOf } : { to: asOf }),
+    enabled: Boolean(active),
+  });
 
   const columns: readonly Column<Record<string, unknown>>[] =
     report?.columns.map((c) => ({
@@ -67,15 +74,28 @@ export function Reports() {
       numeric: c.numeric,
       width: c.width,
       render: (row) => {
-        if (!c.numeric) return String(row[c.key] ?? '');
+        if (!c.numeric) {
+          const kind = row.kind as string | undefined;
+          const label = String(row[c.key] ?? '');
+          // Headings, subtotals and the result are structure, not data — a
+          // statement that renders them as ordinary rows is a list of numbers.
+          return kind && kind !== 'line' ? (
+            <span data-row-kind={kind}>{label}</span>
+          ) : (
+            label
+          );
+        }
         const value = String(row[c.key] ?? '0');
         // A zero in a trial balance column means "not on this side", and a
         // column of 0.00 against every row is noise that hides the figures
         // that are there.
+        if (row[c.key] === null) return null;
         return Number(value) === 0 ? (
           <span data-muted>—</span>
         ) : (
-          <Money value={value} showCurrency={false} />
+          <span data-row-kind={(row.kind as string) ?? undefined}>
+            <Money value={value} showCurrency={false} />
+          </span>
         );
       },
     })) ?? [];
@@ -91,7 +111,10 @@ export function Reports() {
         subtitle={current?.description}
         actions={
           current?.exporters.includes('csv') ? (
-            <a href={`/api/v1/reports/${active}/export.csv?to=${asOf}`} download>
+            <a
+              href={`/api/v1/reports/${active}/export.csv?to=${asOf}${needsRange ? `&from=${from}` : ''}`}
+              download
+            >
               <Button icon={<Icons.download size={14} />}>Export CSV</Button>
             </a>
           ) : undefined
@@ -123,8 +146,19 @@ export function Reports() {
         <div className={styles.main}>
           <Surface role="table-card">
             <Surface role="toolbar">
+              {needsRange && (
+                <label className={styles.dateLabel}>
+                  From
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                    className={styles.date}
+                  />
+                </label>
+              )}
               <label className={styles.dateLabel}>
-                As at
+                {needsRange ? 'To' : 'As at'}
                 <input
                   type="date"
                   value={asOf}

@@ -450,7 +450,30 @@ check "debits equal credits"             '"balanced":true'         "$TB"
 check "and the difference is exactly nil" '"difference":"0.0000"'  "$TB"
 check "with no warnings"                 '"warnings":[]'           "$TB"
 check "the index is built from the registry" 'trial-balance'       "$(api GET /reports)"
+check "and lists every registered report"     'balance-sheet'       "$(api GET /reports)"
 check "CSV export is offered"            'Debit,Credit'            "$(api GET '/reports/trial-balance/export.csv?to=2026-03-31')"
+echo
+
+# --- the financial statements ------------------------------------------------
+echo "Financial statements"
+PL=$(api GET "/reports/profit-and-loss?from=2025-04-01&to=2026-03-31")
+check "the profit and loss account runs" '"title":"Profit and loss"' "$PL"
+check "it reports a result"              '"profit"'                  "$PL"
+# GST collected is owed to the government, not revenue. Including it would
+# overstate income by the tax on every sale.
+check "and excludes the tax accounts"    'true'   "$(node -e "const d=JSON.parse(process.argv[1]);process.stdout.write(String(!d.rows.some(r=>String(r.label).includes('Payable'))))" "$PL")"
+
+BS=$(api GET "/reports/balance-sheet?to=2026-03-31")
+check "the balance sheet runs"           '"title":"Balance sheet"'   "$BS"
+# It balances only because the year's result is inside equity — the difference
+# would otherwise *be* the profit.
+check "it balances"                      '"balanced":true'           "$BS"
+check "with the period profit in equity" 'Profit for the current period' "$BS"
+check "and agrees with the P and L"      'true'   "$(node -e "const a=JSON.parse(process.argv[1]),b=JSON.parse(process.argv[2]);process.stdout.write(String(a.summary.currentPeriodProfit===b.summary.profit))" "$BS" "$PL")"
+
+AGE=$(api GET "/reports/receivables-ageing?to=2026-03-31")
+check "receivables ageing runs"          '"title":"Receivables ageing"' "$AGE"
+check "and buckets what is outstanding"  'Sunrise Garments'             "$AGE"
 echo
 
 # --- session -----------------------------------------------------------------
