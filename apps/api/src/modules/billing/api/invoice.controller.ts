@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
-import { pageQuerySchema, voucherKindSchema } from '@vahi/contracts';
+import { pageQuerySchema, voucherKindSchema, voucherStatusSchema } from '@vahi/contracts';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
@@ -54,6 +54,7 @@ export class InvoiceController {
   async list(@Query() query: Record<string, string>) {
     const principal = this.principal();
     const page = pageQuerySchema.parse(query);
+    const status = query.status ? voucherStatusSchema.parse(query.status) : null;
 
     return this.db.withCompany(principal, async (tx) => {
       /**
@@ -67,7 +68,9 @@ export class InvoiceController {
         where: {
           companyId: principal.companyId!,
           kind: { in: ['sales_invoice', 'credit_note', 'bill_of_supply', 'export_invoice'] },
-          ...(query.status ? { status: query.status as never } : {}),
+          // Validated rather than cast: an unknown value used to reach Prisma
+          // and come back as a 500 instead of a 422 naming the bad field.
+          ...(status ? { status } : {}),
           ...(cursor
             ? {
                 OR: [

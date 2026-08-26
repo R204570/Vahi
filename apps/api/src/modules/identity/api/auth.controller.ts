@@ -27,6 +27,8 @@ import {
   REFRESH_COOKIE,
   RequirePermission,
 } from '../../../kernel/http/auth.guard.js';
+import { CsrfExempt } from '../../../kernel/http/csrf.guard.js';
+import { RATE_LIMITS, RateLimit } from '../../../kernel/http/rate-limit.guard.js';
 import { currentPrincipal } from '../../../kernel/http/request-context.js';
 import { AUDIT_PORT, type AuditPort } from '../../../kernel/ports/audit.port.js';
 import { zodBody } from '../../../kernel/http/zod.pipe.js';
@@ -44,6 +46,8 @@ export class AuthController {
   ) {}
 
   @Public()
+  @CsrfExempt()
+  @RateLimit(RATE_LIMITS.auth)
   @Post('register')
   async register(
     @Body(zodBody(registerSchema)) input: unknown,
@@ -67,6 +71,8 @@ export class AuthController {
   }
 
   @Public()
+  @CsrfExempt()
+  @RateLimit(RATE_LIMITS.auth)
   @Post('login')
   @HttpCode(200)
   async login(
@@ -105,6 +111,8 @@ export class AuthController {
    * access token, that is why they are here. The refresh cookie is the credential.
    */
   @Public()
+  @CsrfExempt()
+  @RateLimit(RATE_LIMITS.auth)
   @Post('refresh')
   @HttpCode(200)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

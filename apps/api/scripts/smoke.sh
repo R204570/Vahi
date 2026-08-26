@@ -2,12 +2,15 @@
 # ===========================================================================
 # End-to-end smoke test, over real HTTP, against a running API.
 #
-# Walks the path a new customer actually takes: register, create a company,
-# add a customer, raise an invoice, read it back. Then checks that the guard
-# refuses what it should.
+# Walks the path a new customer actually takes — register, create a company,
+# add a customer, raise an invoice, read it back — and then checks that the
+# guards refuse what they should.
 #
 #   npm run dev -w @vahi/api      # in one terminal
-#   bash apps/api/scripts/smoke.sh
+#   npm run smoke                 # in another
+#
+# This file must keep LF line endings. bash will not run a script with CRLF;
+# it reports "bad interpreter", which reads like an unrelated problem.
 # ===========================================================================
 set -uo pipefail
 
@@ -28,27 +31,62 @@ check() {
   fi
 }
 
+# The CSRF token is set as a cookie that script can read, and has to be echoed
+# back in a header. A browser attaches the session cookie by itself but cannot
+# read this one from another origin — that is the whole of the double-submit
+# defence. These helpers do what the real client does.
+csrf() { grep -i 'vahi_csrf' "$JAR" 2>/dev/null | awk '{print $7}' | tail -1; }
+
 api() {
-  local method="$1" path="$2" body="${3:-}"
+  local method="$1" path="$2" body="${3:-}" token
+  token=$(csrf)
   if [[ -n "$body" ]]; then
     curl -s -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
-      -H 'Content-Type: application/json' -d "$body"
+      -H 'Content-Type: application/json' ${token:+-H "X-CSRF-Token: $token"} -d "$body"
   else
-    curl -s -b "$JAR" -c "$JAR" -X "$method" "$API$path"
+    curl -s -b "$JAR" -c "$JAR" -X "$method" "$API$path" ${token:+-H "X-CSRF-Token: $token"}
   fi
 }
 
 status() {
-  local method="$1" path="$2" body="${3:-}"
+  local method="$1" path="$2" body="${3:-}" token
+  token=$(csrf)
   if [[ -n "$body" ]]; then
     curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
-      -H 'Content-Type: application/json' -d "$body"
+      -H 'Content-Type: application/json' ${token:+-H "X-CSRF-Token: $token"} -d "$body"
   else
-    curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" "$API$path"
+    curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
+      ${token:+-H "X-CSRF-Token: $token"}
   fi
 }
 
-json() { node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const v=$2;process.stdout.write(v==null?'':String(v))}catch(e){process.stdout.write('')}" <<<"$1"; }
+# Response headers only — for RateLimit-* and the replay marker.
+headers() {
+  local method="$1" path="$2" token
+  token=$(csrf)
+  curl -s -D - -o /dev/null -b "$JAR" -c "$JAR" -X "$method" "$API$path" \
+    ${token:+-H "X-CSRF-Token: $token"}
+}
+
+idem() {
+  local key="$1" body="$2" token
+  token=$(csrf)
+  curl -s -b "$JAR" -c "$JAR" -X POST "$API/invoices" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: $key" \
+    ${token:+-H "X-CSRF-Token: $token"} -d "$body"
+}
+
+idem_headers() {
+  local key="$1" body="$2" token
+  token=$(csrf)
+  curl -s -D - -o /dev/null -b "$JAR" -c "$JAR" -X POST "$API/invoices" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: $key" \
+    ${token:+-H "X-CSRF-Token: $token"} -d "$body"
+}
+
+json() {
+  node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const v=$2;process.stdout.write(v==null?'':String(v))}catch(e){process.stdout.write('')}" <<<"$1"
+}
 
 echo
 echo "Vahi API smoke test — $API"
@@ -56,14 +94,14 @@ echo
 
 # --- unauthenticated ---------------------------------------------------------
 echo "Before signing in"
-check "health is open"                 '"status":"ok"' "$(api GET /health)"
-check "capabilities lists voucher types" 'sales_invoice' "$(api GET /capabilities)"
-check "invoices require a session"     '401'            "$(status GET /invoices)"
-check "companies require a session"    '401'            "$(status GET /companies)"
+check "health is open"                   '"status":"ok"'  "$(api GET /health)"
+check "capabilities lists voucher types" 'sales_invoice'  "$(api GET /capabilities)"
+check "invoices require a session"       '401'            "$(status GET /invoices)"
+check "companies require a session"      '401'            "$(status GET /companies)"
 echo
 
 # --- register ----------------------------------------------------------------
-EMAIL="smoke-$(date +%s)@vahi.test"
+EMAIL="smoke-$(date +%s)-$RANDOM@vahi.test"
 echo "Registering $EMAIL"
 REG=$(api POST /auth/register "{
   \"email\": \"$EMAIL\",
@@ -77,14 +115,14 @@ check "registration succeeds" '"ok":true' "$REG"
 check "session cookie is set" 'vahi_at'   "$(cat "$JAR")"
 
 CONTEXT=$(api GET /auth/context)
-check "context returns the org" 'Smoke Test Traders' "$CONTEXT"
-check "owner holds every permission" 'invoice:post'  "$CONTEXT"
+check "context returns the org"      'Smoke Test Traders' "$CONTEXT"
+check "owner holds every permission" 'invoice:post'       "$CONTEXT"
 echo
 
-# --- weak password is refused ------------------------------------------------
+# --- password policy ---------------------------------------------------------
 echo "Password policy"
-# 12+ characters, so it clears the length rule and actually reaches the
-# breach check — a shorter one would only ever exercise the minimum length.
+# 12+ characters, so it clears the length rule and actually reaches the breach
+# check — a shorter one would only ever exercise the minimum length.
 WEAK=$(api POST /auth/register '{
   "email": "weak@vahi.test", "password": "password1234", "fullName": "Weak",
   "organizationName": "Weak Co", "acceptedTerms": true
@@ -96,6 +134,7 @@ TRIVIAL=$(api POST /auth/register '{
   "organizationName": "Trivial Co", "acceptedTerms": true
 }')
 check "an all-digit password is rejected" 'breach' "$TRIVIAL"
+
 SHORT=$(api POST /auth/register '{
   "email": "short@vahi.test", "password": "short", "fullName": "Short",
   "organizationName": "Short Co", "acceptedTerms": true
@@ -112,8 +151,8 @@ COMPANY=$(api POST /companies '{
 }')
 COMPANY_ID=$(json "$COMPANY" 'd.companyId')
 FY_ID=$(json "$COMPANY" 'd.financialYearId')
-check "company is provisioned"        '"accountCount"' "$COMPANY"
-check "chart of accounts is seeded"   '31'             "$(json "$COMPANY" 'd.accountCount')"
+check "company is provisioned"      '"accountCount"' "$COMPANY"
+check "chart of accounts is seeded" '31'             "$(json "$COMPANY" 'd.accountCount')"
 echo "  company=$COMPANY_ID"
 echo
 
@@ -145,14 +184,14 @@ INVOICE=$(api POST /invoices "{
   ]
 }")
 INVOICE_ID=$(json "$INVOICE" 'd.id')
-check "invoice posts"            '"status":"posted"' "$INVOICE"
-check "number is allocated"      'INV/25-26/0001'    "$INVOICE"
-check "total is right"           '43610.0000'        "$INVOICE"
-check "tax is right"             '3110.0000'         "$INVOICE"
+check "invoice posts"       '"status":"posted"' "$INVOICE"
+check "number is allocated" 'INV/25-26/0001'    "$INVOICE"
+check "total is right"      '43610.0000'        "$INVOICE"
+check "tax is right"        '3110.0000'         "$INVOICE"
 
 DETAIL=$(api GET "/invoices/$INVOICE_ID")
-check "invoice reads back"       'Cotton fabric' "$DETAIL"
-check "CGST and SGST are split"  'cgst'          "$DETAIL"
+check "invoice reads back"      'Cotton fabric' "$DETAIL"
+check "CGST and SGST are split" 'cgst'          "$DETAIL"
 
 LIST=$(api GET /invoices)
 check "invoice appears in the list" 'INV/25-26/0001' "$LIST"
@@ -180,6 +219,9 @@ NEGATIVE=$(api POST /invoices "{
   \"lines\": [{\"lineNo\": 1, \"description\": \"x\", \"quantity\": \"-5\", \"rate\": \"100\", \"gstRate\": \"18\"}]
 }")
 check "a negative quantity is refused" 'more than zero' "$NEGATIVE"
+
+BADSTATUS=$(api GET "/invoices?status=not_a_status")
+check "an unknown status filter is a 422, not a 500" 'validation-failed' "$BADSTATUS"
 echo
 
 # --- statement ---------------------------------------------------------------
@@ -188,10 +230,60 @@ STATEMENT=$(api GET "/parties/$PARTY_ID/statement")
 check "statement is drawn from the ledger" 'INV/25-26/0001' "$STATEMENT"
 echo
 
+# --- idempotency (TR-5.3) ----------------------------------------------------
+# The failure this prevents: a network timeout on POST /invoices leaves the
+# client not knowing whether the invoice posted, and the safe-looking move —
+# retry — produces a second invoice with a second gapless number.
+echo "Idempotency"
+IDEM_BODY="{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-20\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Idempotent lot\", \"quantity\": \"1\", \"rate\": \"5000\", \"gstRate\": \"18\"}]
+}"
+KEY="smoke-$(date +%s)-$RANDOM"
+
+FIRST=$(idem "$KEY" "$IDEM_BODY")
+FIRST_NUM=$(json "$FIRST" 'd.number')
+check "the first request posts" '"status":"posted"' "$FIRST"
+
+REPLAY=$(idem "$KEY" "$IDEM_BODY")
+REPLAY_NUM=$(json "$REPLAY" 'd.number')
+check "a replay returns the original, not a second invoice" "$FIRST_NUM" "$REPLAY_NUM"
+check "the replay is marked as one" 'Idempotency-Replayed: true' \
+  "$(idem_headers "$KEY" "$IDEM_BODY")"
+
+REUSED=$(idem "$KEY" "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-21\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Different\", \"quantity\": \"1\", \"rate\": \"999\", \"gstRate\": \"18\"}]
+}")
+check "the same key with a different body is refused" 'already used for a different request' "$REUSED"
+echo
+
+# --- rate limiting (TR-5.7) --------------------------------------------------
+echo "Rate limiting"
+RL=$(headers GET /invoices)
+check "reads report their limit"  'RateLimit-Limit:'     "$RL"
+check "reads report what is left" 'RateLimit-Remaining:' "$RL"
+check "the policy is stated"      'RateLimit-Policy:'    "$RL"
+echo
+
+# --- CSRF (SEC-3.5) ----------------------------------------------------------
+echo "CSRF"
+# Deliberately bypasses the helper: no X-CSRF-Token header.
+NO_TOKEN=$(curl -s -b "$JAR" -c "$JAR" -X POST "$API/parties" \
+  -H 'Content-Type: application/json' -d '{"name": "CSRF Probe Ltd", "role": "customer"}')
+check "a cookie-authenticated mutation without the token is refused" \
+  'could not be verified' "$NO_TOKEN"
+
+WITH_TOKEN=$(api POST /parties '{"name": "CSRF Allowed Ltd", "role": "customer"}')
+check "the same mutation with the token succeeds" '"code":"P-' "$WITH_TOKEN"
+echo
+
 # --- second factor -----------------------------------------------------------
 # The riskiest part of field-level encryption: the TOTP secret is sealed on
 # enrolment and unsealed on every login. If the unseal is wrong, users are
-# locked out of their own accounts and only discover it at the worst moment.
+# locked out of their own accounts and only find out at the worst moment.
 echo "Second factor"
 BEGIN=$(api POST /auth/mfa/begin)
 SECRET=$(json "$BEGIN" 'd.secret')
@@ -211,9 +303,9 @@ echo
 
 # --- session -----------------------------------------------------------------
 echo "Session"
-check "refresh rotates the token" '"ok":true' "$(api POST /auth/refresh)"
-check "logout clears the session" '204'       "$(status POST /auth/logout)"
-check "protected routes close again" '401'    "$(status GET /invoices)"
+check "refresh rotates the token"    '"ok":true' "$(api POST /auth/refresh)"
+check "logout clears the session"    '204'       "$(status POST /auth/logout)"
+check "protected routes close again" '401'       "$(status GET /companies)"
 echo
 
 rm -f "$JAR"

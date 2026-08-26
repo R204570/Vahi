@@ -4,6 +4,9 @@ import { Inject } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../kernel/config/env.js';
 import { AuditInterceptor } from '../kernel/http/audit.interceptor.js';
 import { AuthGuard } from '../kernel/http/auth.guard.js';
+import { CsrfGuard } from '../kernel/http/csrf.guard.js';
+import { IdempotencyInterceptor } from '../kernel/http/idempotency.interceptor.js';
+import { RateLimitGuard } from '../kernel/http/rate-limit.guard.js';
 import { RequestContextMiddleware } from '../kernel/http/request-context.js';
 import { KernelModule } from '../kernel/kernel.module.js';
 import { PermissionRegistry } from '../kernel/registry/permission.registry.js';
@@ -47,9 +50,28 @@ const FEATURE_MODULES = [
   controllers: [HealthController, OnboardingController],
   providers: [
     CompanyProvisioner,
+    /**
+     * Guards run in registration order, and the order is deliberate:
+     *
+     *   1. rate limit — refuse a flood before spending a database round trip
+     *      on resolving who is behind it
+     *   2. CSRF      — cheap, and it must not depend on authentication having
+     *      succeeded
+     *   3. auth      — the expensive one: token verification, principal
+     *      resolution, permission check
+     */
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
     // Applied to every route. `@Public()` is the explicit opt-out, so an
     // endpoint nobody classified is closed rather than open (TR-5.10).
     { provide: APP_GUARD, useClass: AuthGuard },
+
+    /**
+     * Interceptors are the other way round: idempotency has to wrap the audit
+     * writer, so that a replayed request returns the stored response without
+     * recording a second audit entry for work that did not happen again.
+     */
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     // SEC-7.1 — every mutating request writes a record. Doing it here rather
     // than in each use case is the difference between a complete trail and one
     // that covers whatever the author remembered.

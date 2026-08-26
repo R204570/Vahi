@@ -429,8 +429,11 @@ model IdempotencyRecord {
   userId       String?  @map("user_id") @db.Uuid
   endpoint     String
   requestHash  String   @map("request_hash")
-  statusCode   Int      @map("status_code")
-  responseBody Json     @map("response_body")
+  /// pending: claimed, handler in flight. completed: replayable.
+  /// failed: handler threw, so the key is free for a genuine retry.
+  state        String   @default("completed")
+  statusCode   Int?     @map("status_code")
+  responseBody Json?    @map("response_body")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
 
