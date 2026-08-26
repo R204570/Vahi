@@ -1,0 +1,169 @@
+/* ===========================================================================
+   Layer 3 — container recipes (TR-3.4, layer 3 of 4)
+
+   One block per role, describing what that container looks like by default.
+   Every value is a semantic token; the literals live two layers down.
+
+   The `[data-*]` blocks at the end are the page-skin overrides (layer 4). They
+   come last so they win on source order, and because they are attribute
+   selectors of equal specificity to the role selector, a skin overrides exactly
+   the properties it names and inherits the rest.
+   =========================================================================== */
+
+[data-surface] {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* --- page: the outer frame of a route ------------------------------------- */
+[data-surface='page'] {
+  padding: var(--space-10) var(--space-11) var(--space-20);
+  max-width: 1600px;
+  width: 100%;
+}
+
+/* --- card: the workhorse -------------------------------------------------- */
+[data-surface='card'] {
+  background: var(--surface);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* --- panel: a card that is part of a set, so it carries less weight ------- */
+[data-surface='panel'] {
+  background: var(--surface);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  padding: var(--space-7);
+}
+
+/* --- kpi: one figure, stated as largely as it deserves -------------------- */
+[data-surface='kpi'] {
+  padding: var(--space-7) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  border-right: var(--border-hairline) solid var(--rule);
+}
+[data-surface='kpi']:last-child {
+  border-right: none;
+}
+
+/* --- glance: the strip of KPIs, joined into one object -------------------- */
+[data-surface='glance'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  background: var(--surface);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* --- table-card: a card whose body is a table, so no padding ------------- */
+[data-surface='table-card'] {
+  background: var(--surface);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* --- insight: something the system noticed, not something you asked for --- */
+[data-surface='insight'] {
+  background: var(--surface-2);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  padding: var(--space-6) var(--space-7);
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+}
+
+/* --- rail: the navigation column ----------------------------------------- */
+[data-surface='rail'] {
+  background: var(--rail);
+  color: var(--rail-ink);
+  border-right: var(--border-hairline) solid var(--rail-rule);
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- toolbar: filters and actions above a table -------------------------- */
+[data-surface='toolbar'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-7);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+
+/* --- field-group: a set of related inputs -------------------------------- */
+[data-surface='field-group'] {
+  display: grid;
+  gap: var(--field-gap);
+}
+
+/* --- empty: nothing here yet, said without apology ----------------------- */
+[data-surface='empty'] {
+  padding: var(--space-16) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  text-align: center;
+  color: var(--ink-3);
+}
+
+/* --- inline: a container that adds grouping without adding a box --------- */
+[data-surface='inline'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* ===========================================================================
+   Layer 4 — page-skin overrides.
+
+   A skin sets `data-bg`, `data-border` and so on; these blocks turn those
+   attributes into properties. Nothing here knows which page it is styling,
+   which is what keeps a skin from being able to reach beyond its own route.
+   =========================================================================== */
+
+[data-surface][data-bg='surface']    { background: var(--surface); }
+[data-surface][data-bg='surface-2']  { background: var(--surface-2); }
+[data-surface][data-bg='bg']         { background: var(--bg); }
+[data-surface][data-bg='sunken']     { background: var(--surface-sunken); }
+[data-surface][data-bg='none']       { background: transparent; }
+
+[data-surface][data-border='none']     { border: none; }
+[data-surface][data-border='hairline'] { border: var(--border-hairline) solid var(--rule); }
+[data-surface][data-border='strong']   { border: var(--border-hairline) solid var(--rule-strong); }
+
+[data-surface][data-radius='none'] { border-radius: var(--radius-none); }
+[data-surface][data-radius='xs']   { border-radius: var(--radius-xs); }
+[data-surface][data-radius='sm']   { border-radius: var(--radius-sm); }
+[data-surface][data-radius='md']   { border-radius: var(--radius-md); }
+[data-surface][data-radius='lg']   { border-radius: var(--radius-lg); }
+[data-surface][data-radius='xl']   { border-radius: var(--radius-xl); }
+
+[data-surface][data-padding='none'] { padding: var(--space-0); }
+[data-surface][data-padding='xs']   { padding: var(--space-3); }
+[data-surface][data-padding='sm']   { padding: var(--space-5); }
+[data-surface][data-padding='md']   { padding: var(--space-7); }
+[data-surface][data-padding='lg']   { padding: var(--space-10); }
+
+[data-surface][data-elevation='0'] { box-shadow: var(--shadow-0); }
+[data-surface][data-elevation='1'] { box-shadow: var(--shadow-1); }
+[data-surface][data-elevation='2'] { box-shadow: var(--shadow-2); }
+[data-surface][data-elevation='3'] { box-shadow: var(--shadow-3); }
+
+[data-surface][data-divider='none'] > * + * { border: none; }
+[data-surface][data-divider='horizontal'] > * + * {
+  border-top: var(--border-hairline) solid var(--rule);
+}
+[data-surface][data-divider='vertical'] > * + * {
+  border-left: var(--border-hairline) solid var(--rule);
+}

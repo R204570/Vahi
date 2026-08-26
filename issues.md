@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 3) · 20 routes · 63 tests · 43 HTTP checks ·
-11 invariant checks · 9 RLS checks — all green.
+Last reviewed: 2026-08-26 (session 4) · API: 20 routes · 63 tests · 43 HTTP checks ·
+11 invariant · 9 RLS. Web: builds, typechecks, 0 raw-design-value violations.
 
 ---
 
@@ -36,6 +36,19 @@ a reader would reasonably assume the control is active. It is not.
 | C5 | **P3** | **Draft invoices cannot be edited or posted.** `saveDraft` writes a draft; there is no `PATCH /invoices/:id` and no `POST /invoices/:id/post`. The `?post=false` path is therefore a dead end. |
 | C6 | **P3** | **`Branch.gstinId` has no Prisma relation.** The FK exists in SQL; `schema.prisma` declares the column as a bare UUID, so the relation is invisible to the client. Drift the drift-check will not catch, because Prisma sees a valid column. |
 
+### Frontend
+
+| # | P | Issue |
+|---|---|---|
+| W1 | **P2** | **The invoice editor does not exist.** `POST /invoices` works and the list renders, but there is no form to raise one — the "New invoice" buttons are inert. The line editor, party picker and live tax preview are the next real piece of work. |
+| W2 | **P2** | **Onboarding is a dead link.** Registration redirects to `/onboarding`, which is not a registered route, so a new user lands on a 404 immediately after signing up. Either build the six-step wizard (PRD §6.3) or redirect to `/` and provision the company from the dashboard. |
+| W3 | **P3** | **The command palette is a button that does nothing.** ⌘K is rendered in the topbar and `r.commands()` entries are collected, but nothing consumes them. The registry side is done; the dialog is not. |
+| W4 | **P3** | **No dashboard widgets are registered.** `allWidgets()` is wired through to the grid and returns an empty list, so the section never renders. The extension point works; nothing extends it yet. |
+| W5 | **P3** | **Dashboard KPIs are summed on the client.** Honest for now — the figures come from the same documents the Invoices page lists, so the two cannot disagree — but it fetches every invoice to add four numbers. Needs a read model (Architecture §7.1) once document counts are real. |
+| W6 | **P3** | **Party search input is visually hidden.** The `q` filter is wired to the API and the input carries `sr-only`, so it works for a screen reader and is invisible to everyone else. Needs a real search field in the toolbar. |
+| W7 | **P3** | **No visual regression snapshots.** TR-3.4.7 wants every page captured in light and dark at three viewports, so a skin change shows a diff on exactly the intended page. Nothing captures them, so MOD-4 cannot be verified. |
+| W8 | **P4** | **Geist and Geist Mono are not self-hosted.** The stacks fall back to system faces, so nothing breaks, but the intended typography is not what renders. SEC-3.2 forbids a CDN, so the files need to be vendored. |
+
 ### Infrastructure and process
 
 | # | P | Issue |
@@ -57,6 +70,7 @@ a reader would reasonably assume the control is active. It is not.
 |---|---|
 | E1 | **`tsx` cannot run the API.** esbuild does not emit decorator metadata, so NestJS DI fails at boot. Use `nest start` or `nest build` + `node dist/main.js`. Documented in the README; recorded here so nobody "fixes" the dev script back to tsx. |
 | E2 | **Dual-package hazard between `@vahi/contracts` (ESM) and the API (CJS).** Already bit us once — `instanceof ZodError` failed across the boundary and turned every validation error into a 500. Fixed structurally in `ProblemFilter`. **Any future `instanceof` against a class from `@vahi/contracts` will fail the same way.** Prefer structural checks, or make the API ESM. |
+| E5 | **One hoisted `vite` only.** A second nested copy made `@vitejs/plugin-react`'s types structurally incompatible with the config that used it — the same dual-package hazard as E2, in a different guise. `vite` is declared at the workspace root for this reason; do not add a version to a workspace package. |
 | E4 | **Files edited from Windows tooling can land CRLF into `.sh` and `.sql`.** A CRLF shell script fails as "bad interpreter", which reads like an unrelated problem — it cost a debugging pass this session. `.gitattributes` forces LF for `*.sh` on commit; check `file <script>` if a script behaves strangely. |
 | E3 | **A new voucher kind needs an `ALTER TYPE … ADD VALUE` migration plus a client regeneration**, because `voucher_kind` is a PostgreSQL enum (TR-6.5). The posting engine still needs no change, which is what TR-3.2.2 actually requires — but "one registration line and nothing else" is not literally true at the persistence layer. Revisit if voucher kinds should become a reference table. |
 
@@ -66,6 +80,7 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (4) | **`vite` was installed twice** — v5 hoisted at the root by vitest 2, v6 nested in the web app — which made the plugin types incompatible with the config consuming them. Upgraded vitest to 3, declared `vite` once at the root, and dropped the unused `@tanstack/router-plugin`. |
 | 2026-08-26 (3) | **A retried invoice POST posted twice** (C2). No idempotency, despite the table and the CORS header existing — so a network timeout on `POST /invoices` left the client unable to retry safely. Now claim-then-execute: the key is inserted as `pending` before the handler runs, so the primary key itself arbitrates the race and two concurrent requests with one key cannot both post. Reusing a key with a *different* body is refused rather than silently returning the first response. |
 | 2026-08-26 (3) | **CSRF was half-implemented** (S4). The token cookie was issued and never checked. Now a double-submit guard on cookie-authenticated mutations only — a bearer token is not attached automatically by a browser, so it is not forgeable this way and does not need the check. |
 | 2026-08-26 (3) | **No rate limiting** (S5). Per-account lockout does not stop credential stuffing spread across ten thousand accounts, because no single account reaches its threshold. Auth endpoints are now limited per IP; writes and reads per user, with `RateLimit-*` headers so a well-behaved client can back off before being refused. |

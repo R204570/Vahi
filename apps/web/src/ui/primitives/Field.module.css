@@ -1,0 +1,61 @@
+.field { display: grid; gap: var(--space-3); }
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.required { color: var(--neg); }
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.control:hover { border-color: var(--rule-strong); }
+.control:focus-within { border-color: var(--rule-focus); }
+
+/* The error state carries a border colour *and* the message below it. Colour
+   alone would fail WCAG 1.4.1 and would be invisible to a colour-blind user. */
+.control[data-invalid] { border-color: var(--neg); }
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-size: var(--text-12-5);
+  color: var(--ink);
+  outline: none;
+}
+.input::placeholder { color: var(--ink-4); }
+.input[data-mono] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-wide);
+}
+
+.suffix {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+}
+
+.hint { font-size: var(--text-11); color: var(--ink-3); line-height: var(--leading-snug); }
+.error { font-size: var(--text-11); color: var(--neg); line-height: var(--leading-snug); }

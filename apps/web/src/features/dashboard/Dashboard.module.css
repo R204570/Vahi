@@ -1,0 +1,47 @@
+.kpiLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  color: var(--ink-3);
+}
+
+.kpiValue { display: block; min-height: var(--text-34); }
+
+.kpiSkeleton {
+  display: block;
+  width: 60%;
+  height: var(--text-26);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+}
+
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--section-gap);
+  margin-top: var(--section-gap);
+}
+.widgets > [data-size='third'] { grid-column: span 2; }
+.widgets > [data-size='half']  { grid-column: span 3; }
+.widgets > [data-size='full']  { grid-column: span 6; }
+
+@media (max-width: 1000px) {
+  .widgets > [data-size='third'],
+  .widgets > [data-size='half'] { grid-column: span 6; }
+}
+
+.insight { margin-top: var(--section-gap); }
+
+.insightTitle {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-3);
+}
+
+.insightBody {
+  font-size: var(--text-12);
+  color: var(--ink-2);
+  line-height: var(--leading-relaxed);
+  max-width: 68ch;
+}

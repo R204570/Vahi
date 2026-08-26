@@ -17,7 +17,7 @@
     "dev": "npm run dev --workspaces --if-present",
     "dev:api": "npm run dev -w @vahi/api",
     "dev:web": "npm run dev -w @vahi/web",
-    "typecheck": "tsc -b --pretty",
+    "typecheck": "tsc -b --pretty && npm run typecheck -w @vahi/web",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @vahi/api",
@@ -34,9 +34,10 @@
     "@types/node": "^22.10.2",
     "dependency-cruiser": "^16.9.0",
     "eslint": "^9.18.0",
+    "prettier": "^3.4.2",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0",
-    "prettier": "^3.4.2",
-    "vitest": "^2.1.8"
+    "vite": "^6.0.7",
+    "vitest": "^3.0.5"
   }
 }

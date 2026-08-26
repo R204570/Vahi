@@ -19,8 +19,14 @@ npm run db:seed -w @vahi/api  # UQC codes, HSN starter set, system roles
 npm test
 
 npm run dev -w @vahi/api      # API on http://localhost:3001
-npm run smoke                 # 33 checks over real HTTP against it
+npm run dev -w @vahi/web      # App on http://localhost:5173
+npm run smoke                 # 43 checks over real HTTP against the API
 ```
+
+The web dev server proxies `/api` to the API, so the browser sees one origin.
+That is not just convenience: it means the session cookie, `SameSite` and the
+CSRF double-submit all behave in development exactly as they will in
+production, instead of being papered over by permissive CORS.
 
 > The API must be started through `nest start` or a `nest build` + `node dist/main.js`.
 > `tsx` will not work: it compiles with esbuild, which does not emit the decorator
@@ -124,13 +130,39 @@ packages/contracts/     Types and Zod schemas shared by the API and the browser.
                         Money lives here — one decimal type, no floats anywhere.
 apps/api/
   prisma/               schema.prisma + hand-written SQL migrations
-  scripts/              the two verification suites
+  scripts/              the verification suites and the HTTP smoke test
   src/kernel/           config, db, crypto, ports, adapters, outbox, registries
   src/modules/          one folder per capability, contracts/ is the only door
   src/app/              the composition root — orchestration across modules
+apps/web/
+  src/ui/tokens/        primitives → semantic → density (layers 1 and 2)
+  src/ui/recipes/       container recipes per role (layer 3)
+  src/ui/skins/         the skin engine and resolver
+  src/ui/primitives/    Surface, Table, Field, Button, Badge, Money
+  src/features/         one folder per feature; each has a register()
+  src/app/              shell, router, session — features.ts is the only wiring
 tools/eslint-plugin-vahi/
 docs/adr/
 ```
+
+## The frontend
+
+Four token layers, and a `<Surface role="…">` that is the only component
+permitted to emit container styling. Restyling one page is a one-file, data-only
+edit — see `features/invoices/skin/invoices.skin.ts`, which makes the invoice
+table borderless and lifted while the dashboard stays bordered and calm. Neither
+knows the other exists, because a skin is scoped to its route's `data-page`.
+
+`no-raw-design-values` is what keeps that true: not one component file contains
+a hex code, a pixel radius or a hard-coded font size, and the build fails if one
+appears. Density is four tokens, so `dense` → `comfortable` changes row heights,
+cell padding and control heights across the whole app with no component change
+(TR-3.4.6).
+
+Features register themselves. `src/app/features.ts` is the only file that names
+them; deleting a line removes that feature's routes, navigation entry, dashboard
+widget, command-palette entries and skin, and nothing in the shell mentions any
+feature by name.
 
 ## Known gaps
 

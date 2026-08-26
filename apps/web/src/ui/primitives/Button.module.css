@@ -1,0 +1,106 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border-radius: var(--radius-md);
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+  border: var(--border-hairline) solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.button:hover:not(:disabled) { border-color: var(--rule-strong); }
+.button:active:not(:disabled) { transform: translateY(1px); }
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button[data-variant='primary'] {
+  background: var(--action);
+  color: var(--action-ink);
+  border-color: var(--action);
+}
+.button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--action-hover);
+  border-color: var(--action-hover);
+}
+
+.button[data-variant='ghost'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+.button[data-variant='ghost']:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.button[data-variant='danger'] {
+  color: var(--neg);
+  border-color: var(--rule);
+}
+.button[data-variant='danger']:hover:not(:disabled) {
+  background: var(--neg-soft);
+  border-color: transparent;
+}
+
+.button[data-size='sm'] {
+  height: calc(var(--control-h) - var(--space-3));
+  padding: 0 var(--space-5);
+  font-size: var(--text-11);
+}
+
+.button[data-full='true'] { width: 100%; }
+
+.label { min-width: 0; }
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  opacity: 0.6;
+  margin-left: var(--space-2);
+}
+
+.iconButton {
+  width: var(--control-h);
+  height: var(--control-h);
+  border: var(--border-hairline) solid var(--rule);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.iconButton:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+.iconButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.spinner { animation: spin 700ms linear infinite; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* prefers-reduced-motion zeroes the duration tokens, but a keyframe animation
+   needs telling separately. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2s; }
+  .button:active:not(:disabled) { transform: none; }
+}
