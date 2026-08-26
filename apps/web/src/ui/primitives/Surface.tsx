@@ -72,11 +72,17 @@ export interface SurfaceProps {
   /** Renders as this element. A card that is really a list should be a `<ul>`. */
   readonly as?: ElementType;
   /**
-   * Escape hatch for one-off overrides, still expressed as skin data rather
-   * than as CSS. Use sparingly: a style repeated three times belongs in the
-   * page's skin file, and one repeated across pages belongs in a recipe.
+   * One-off override, expressed as skin data rather than as CSS.
+   *
+   * Named `override` and not `style` on purpose: it takes a SurfaceStyle, not a
+   * React CSSProperties, and calling it `style` both misled readers and made
+   * `no-raw-design-values` fire on legitimate skin data — a rule that cries
+   * wolf is a rule people learn to silence.
+   *
+   * Use sparingly. A value repeated three times on one page belongs in that
+   * page's skin file; one repeated across pages belongs in a recipe.
    */
-  readonly style?: SurfaceStyle;
+  readonly override?: SurfaceStyle;
   readonly className?: string;
   readonly children?: ReactNode;
   readonly id?: string;
@@ -87,7 +93,7 @@ export interface SurfaceProps {
 }
 
 export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(
-  { role, as: Element = 'div', style, className, children, role_, ...rest },
+  { role, as: Element = 'div', override, className, children, role_, ...rest },
   ref,
 ) {
   const skin = usePageSkin();
@@ -96,7 +102,7 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(
   // tenant branding → page skin → global recipe → semantic default (TR-3.4.2).
   // The last two are CSS, which is why an unspecified field inherits instead of
   // being overwritten with a default here.
-  const resolved = { ...resolveSurfaceStyle(role, skin, branding), ...style };
+  const resolved = { ...resolveSurfaceStyle(role, skin, branding), ...override };
 
   return (
     <Element

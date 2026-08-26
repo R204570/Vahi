@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 5) · API: 23 routes · 63 tests · 46 HTTP checks ·
-11 invariant · 9 RLS. Web: 11 routes, builds, 0 raw-design-value violations.
+Last reviewed: 2026-08-26 (session 6) · API: 26 routes · 66 tests · 48 HTTP checks ·
+11 invariant · 9 RLS. Web: 13 routes, builds, 0 raw-design-value violations.
 
 ---
 
@@ -40,12 +40,12 @@ a reader would reasonably assume the control is active. It is not.
 
 | # | P | Issue |
 |---|---|---|
-| W1 | **P2** | **The invoice editor does not exist.** `POST /invoices` works and the list renders, but there is no form to raise one — the "New invoice" buttons are inert. The line editor, party picker and live tax preview are the next real piece of work. |
-| W2 | **P3** | **No onboarding wizard.** Registration now lands on `/app` rather than a 404, but the six-step wizard (PRD §6.3 — Business, GSTIN, Numbering, Import, Team, Plan) does not exist. A new user reaches a dashboard with no company and no obvious next step. |
+| W13 | **P3** | **Onboarding covers two steps of six.** Business and GSTIN are built; Numbering, Import, Team and Plan (PRD §6.3) are not. Deliberate — a wizard step collecting settings the product does not read yet wastes the user's time and then lies about it — but the GSTIN entered in step two is not yet persisted, so it has to be re-entered in Settings. |
+| W14 | **P3** | **The invoice editor cannot save a draft or amend a posted invoice.** It posts, and that is all. `saveDraft` exists on the server and `?post=false` reaches it, but there is no UI and no `PATCH /invoices/:id`. |
+| W15 | **P3** | **No item picker in the editor.** `GET /items` now exists and the line rows do not use it — descriptions, HSN and rates are all typed by hand every time. |
 | W3 | **P3** | **The command palette is a button that does nothing.** ⌘K is rendered in the topbar and `r.commands()` entries are collected, but nothing consumes them. The registry side is done; the dialog is not. |
 | W4 | **P3** | **No dashboard widgets are registered.** `allWidgets()` is wired through to the grid and returns an empty list, so the section never renders. The extension point works; nothing extends it yet. |
 | W5 | **P3** | **Dashboard KPIs are summed on the client.** Honest for now — the figures come from the same documents the Invoices page lists, so the two cannot disagree — but it fetches every invoice to add four numbers. Needs a read model (Architecture §7.1) once document counts are real. |
-| W6 | **P3** | **Party search input is visually hidden.** The `q` filter is wired to the API and the input carries `sr-only`, so it works for a screen reader and is invisible to everyone else. Needs a real search field in the toolbar. |
 | W7 | **P3** | **No visual regression snapshots.** TR-3.4.7 wants every page captured in light and dark at three viewports, so a skin change shows a diff on exactly the intended page. Nothing captures them, so MOD-4 cannot be verified. |
 | W9 | **P3** | **Four public pages are missing.** PRD §6.1 lists eight; home, product, pricing and security exist. `gst`, `integrations`, `cas` (for CAs) and `contact` (book a demo) do not. |
 | W10 | **P3** | **The marketing statistics are invented.** "4,200+ businesses", "₹1,840 cr invoiced", "99.98% IRN success" and the testimonial on the landing page are placeholders. They must be replaced with real figures or removed before the site is public — an accounting product that overstates on its own landing page has a credibility problem it cannot recover from. |
@@ -84,6 +84,12 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (6) | **Every percentage discount was silently ignored.** `computeLine` tested `line.discountAmount` for truthiness, and callers default it to the *string* `'0'` — which is truthy — so the percentage branch was never reached and the customer was charged full price. A ₹42,298 invoice posted as ₹43,610. Found by walking the whole flow end to end, not by any unit test: every existing test passed either no discount or a percentage with no amount alongside it. Now compares the value rather than the presence, with three regression tests and two smoke checks. |
+| 2026-08-26 (6) | **The GST calculator was API-only** (W1's real blocker). A live tax preview would have meant reimplementing GST in the browser — two implementations that drift, showing the user one total and posting another. Moved to `@vahi/contracts`, where both sides run the same function; the tax-engine module re-exports it, so its boundary and the dependency rules are unchanged. |
+| 2026-08-26 (6) | **The invoice editor did not exist** (W1) and the "New invoice" buttons were inert. Line grid, customer picker, place-of-supply derivation, live totals and a supply-type explanation. |
+| 2026-08-26 (6) | **No onboarding** (W2) — registration landed on an empty dashboard. Two steps, both of which collect something the ledger actually needs. |
+| 2026-08-26 (6) | **The party search box was invisible** (W6) — `sr-only`, so it worked for a screen reader and for nobody else. Replaced with a real debounced search input. |
+| 2026-08-26 (6) | `Surface`'s escape hatch was named **`style` while taking skin data, not CSS** — misleading to read, and it made `no-raw-design-values` fire on legitimate skin values. Renamed to `override`; the padding it was being used for moved into a new `invoice-new` page skin, which is where it belonged. |
 | 2026-08-26 (5) | **There was no public site at all** — the app opened straight onto an auth-gated dashboard. PRD §6.1 specifies eight marketing pages and §6.2 a full authentication set; neither existed. Added the landing, product, pricing and security pages, moved the application under `/app`, and split authentication into sign-in, sign-up, forgot-password and reset-password. |
 | 2026-08-26 (5) | **Password reset did not exist** (W2's real cause). No endpoint, no token, no mailer. Added `POST /auth/forgot-password`, `/auth/reset-password` and a token check, reusing `otp_challenges` rather than adding a table. The response is identical for known and unknown addresses — anything else is a free account-enumeration oracle. |
 | 2026-08-26 (5) | **Two CSS modules were silently missing** — heredocs that ran before their directory existed. The build caught it; nothing else would have. |

@@ -1,0 +1,154 @@
+.page {
+  min-height: 100vh;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  background: var(--bg);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  flex-wrap: wrap;
+}
+
+.mark {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-26);
+  letter-spacing: var(--tracking-tight);
+  color: var(--navy);
+}
+
+.steps { display: flex; gap: var(--space-8); list-style: none; margin: 0; padding: 0; }
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-10-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-4);
+}
+.step[data-active] { color: var(--navy); }
+.step[data-done] { color: var(--pos); }
+
+.dot {
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  border: var(--border-hairline) solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.step[data-active] .dot { background: var(--navy); border-color: var(--navy); }
+.step[data-done] .dot { background: var(--pos-soft); border-color: var(--pos); }
+
+.panel {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-14) var(--space-8);
+}
+
+.card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  display: grid;
+  gap: var(--space-8);
+  justify-items: stretch;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-26);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  margin: 0;
+}
+
+.lead {
+  font-size: var(--text-13);
+  color: var(--ink-2);
+  line-height: var(--leading-relaxed);
+  margin: 0;
+}
+
+.fields { display: grid; gap: var(--field-gap); }
+
+/* Everything derivable from the GSTIN is shown back, so the user confirms it
+   rather than retyping it — and so a mistyped GSTIN is visible as the wrong
+   state name before it is saved. */
+.derived {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin: 0;
+  padding: var(--space-6) var(--space-7);
+  background: var(--pos-soft);
+  border-radius: var(--radius-sm);
+}
+.derived dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+  margin-bottom: var(--space-2);
+}
+.derived dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  color: var(--ink);
+}
+
+.actions { display: grid; gap: var(--space-5); justify-items: center; }
+
+.skip {
+  font-size: var(--text-12);
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.skip:hover { color: var(--ink); }
+
+.tick {
+  width: var(--space-14);
+  height: var(--space-14);
+  border-radius: var(--radius-full);
+  background: var(--pos-soft);
+  color: var(--pos);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.next { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-5); }
+.next li { font-size: var(--text-12-5); color: var(--ink-2); line-height: var(--leading-relaxed); }
+.next strong { color: var(--ink); font-weight: var(--weight-semibold); }
+
+.error {
+  font-size: var(--text-12);
+  color: var(--neg);
+  background: var(--neg-soft);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-sm);
+}
+
+.tiny {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  color: var(--ink-4);
+  text-align: center;
+  margin: 0;
+}

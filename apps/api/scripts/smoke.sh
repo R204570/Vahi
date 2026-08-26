@@ -205,6 +205,21 @@ check "numbering is consecutive" 'INV/25-26/0002' "$SECOND"
 check "other state charges IGST" '1800.0000'      "$SECOND"
 echo
 
+# --- discounts ---------------------------------------------------------------
+# The regression this guards: callers default discountAmount to the string '0',
+# which is truthy, so a percentage discount was silently dropped and the
+# customer was charged full price on every invoice raised through the API.
+echo "Discounts"
+DISCOUNTED=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-18\", \"partyId\": \"$PARTY_ID\",
+  \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Discounted lot\", \"quantity\": \"100\", \"rate\": \"250\", \"discountPct\": \"5\", \"gstRate\": \"5\"}]
+}")
+# 100 x 250 = 25,000 less 5% = 23,750 taxable; 5% GST = 1,187.50; total 24,937.50 -> 24,938
+check "a percentage discount reduces the taxable value" '1187.5000' "$DISCOUNTED"
+check "and the total reflects it"                        '24938.0000' "$DISCOUNTED"
+echo
+
 # --- validation --------------------------------------------------------------
 echo "Validation"
 NOLINES=$(api POST /invoices "{

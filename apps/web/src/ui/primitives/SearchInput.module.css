@@ -1,0 +1,31 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--control-h);
+  padding: 0 var(--space-5);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-3);
+  min-width: 200px;
+  flex: 1;
+  max-width: 320px;
+}
+.search:focus-within { border-color: var(--rule-focus); }
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--text-12-5);
+  color: var(--ink);
+  outline: none;
+}
+.search input::placeholder { color: var(--ink-4); }
+/* The browser's own clear affordance duplicates ours and does not match it. */
+.search input::-webkit-search-cancel-button { display: none; }
+
+.search button { color: var(--ink-3); display: inline-flex; padding: var(--space-1); }
+.search button:hover { color: var(--ink); }

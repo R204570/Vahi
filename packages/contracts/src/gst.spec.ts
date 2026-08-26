@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Money } from '@vahi/contracts';
+import { Money } from './money.js';
 import {
   computeDocument,
   computeLine,
   resolveSupplyType,
   type SupplyContext,
   type TaxableLine,
-} from './gst-calculator.js';
+} from './gst.js';
 
 const intraState: SupplyContext = {
   supplierStateCode: '27',
@@ -91,6 +91,36 @@ describe('a single line', () => {
     expect(result.discount.toString()).toBe('100.0000');
     expect(result.taxableValue.toString()).toBe('900.0000');
     expect(result.lineTotal.toString()).toBe('1062.0000');
+  });
+
+  it('still applies the percentage when a zero flat amount is also sent', () => {
+    // The regression: callers default discountAmount to the string '0', which
+    // is truthy. The percentage was silently dropped and the customer was
+    // charged full price — on every invoice raised through the API.
+    const result = computeLine(
+      line({ rate: '1000', discountPct: '10', discountAmount: '0' }),
+      intraState,
+    );
+    expect(result.discount.toString()).toBe('100.0000');
+    expect(result.taxableValue.toString()).toBe('900.0000');
+  });
+
+  it('lets an explicit flat amount override the percentage', () => {
+    const result = computeLine(
+      line({ rate: '1000', discountPct: '10', discountAmount: '250' }),
+      intraState,
+    );
+    expect(result.discount.toString()).toBe('250.0000');
+    expect(result.taxableValue.toString()).toBe('750.0000');
+  });
+
+  it('treats an empty discount string as no discount', () => {
+    const result = computeLine(
+      line({ rate: '1000', discountPct: '', discountAmount: '' }),
+      intraState,
+    );
+    expect(result.discount.toString()).toBe('0.0000');
+    expect(result.taxableValue.toString()).toBe('1000.0000');
   });
 
   it('adds cess on value and per unit together', () => {
