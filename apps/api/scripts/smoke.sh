@@ -111,6 +111,26 @@ REG=$(api POST /auth/register "{
   \"organizationKind\": \"business\",
   \"acceptedTerms\": true
 }")
+# Registration is the root of every check below: without a session, the other
+# sixty are meaningless. If the auth limiter has been tripped — running this
+# suite three times inside five minutes will do it, which is the control
+# working — stop here and say so, rather than emitting sixty failures that all
+# have the same cause and none of which is a regression.
+if [[ "$REG" == *'"status":429'* ]]; then
+  echo
+  printf '  [33mThe authentication rate limit is in force.[0m
+'
+  printf '  This suite makes about nine auth calls per run, and the limit is 20
+'
+  printf '  per five minutes per address — so a third run inside that window trips
+'
+  printf '  it. That is the limiter doing its job. Wait a few minutes and rerun.
+'
+  echo
+  rm -f "$JAR"
+  exit 2
+fi
+
 check "registration succeeds" '"ok":true' "$REG"
 check "session cookie is set" 'vahi_at'   "$(cat "$JAR")"
 
@@ -347,6 +367,39 @@ check "a reset for an unknown address looks the same" '204'   "$(status POST /au
 check "a junk reset token is refused" '"valid":false'   "$(api GET '/auth/reset-password/check?token=not-a-real-token-at-all')"
 echo
 
+# --- purchases and input credit ----------------------------------------------
+echo "Purchases"
+SUPPLIER=$(api POST /parties '{"name": "Nandi Fabrics", "role": "supplier", "gstin": "29AAGCB7383J1Z4"}')
+SUPPLIER_ID=$(json "$SUPPLIER" 'd.id')
+
+NOREF=$(api POST /purchases "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-20\", \"partyId\": \"$SUPPLIER_ID\",
+  \"placeOfSupply\": \"27\", \"reference\": \"\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Grey cloth\", \"quantity\": \"200\", \"rate\": \"180\", \"gstRate\": \"5\"}]
+}")
+check "a bill with no supplier bill number is refused" 'reference' "$NOREF"
+
+BILL=$(api POST /purchases "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-20\", \"partyId\": \"$SUPPLIER_ID\",
+  \"placeOfSupply\": \"27\", \"reference\": \"NF/2025/8841\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Grey cloth\", \"quantity\": \"200\", \"rate\": \"180\", \"gstRate\": \"5\"}],
+  \"post\": true}")
+# 200 x 180 = 36,000 taxable; 5% = 1,800 credit; 37,800 owed.
+check "a purchase bill posts"        '"status":"posted"' "$BILL"
+check "with its own internal number" 'PB/25-26/'         "$BILL"
+check "and the right input credit"   '1800.0000'         "$BILL"
+
+# Under reverse charge the supplier charges nothing, so only the taxable value
+# is owed — but the tax is recorded twice, as liability and as credit.
+RCM=$(api POST /purchases "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-21\", \"partyId\": \"$SUPPLIER_ID\",
+  \"placeOfSupply\": \"27\", \"reference\": \"NF/2025/8842\", \"isReverseCharge\": true,
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Freight\", \"quantity\": \"1\", \"rate\": \"10000\", \"gstRate\": \"18\"}],
+  \"post\": true}")
+check "a reverse-charge bill posts" '"status":"posted"' "$RCM"
+check "it appears in the list"      'NF/2025/8841'      "$(api GET /purchases)"
+echo
+
 # --- the trial balance -------------------------------------------------------
 # PRD §5.1 makes this the exit criterion for R1: a CA audits a month and the
 # trial balance ties. Every constraint in the ledger exists so that it does, and
@@ -355,6 +408,8 @@ echo
 echo "Trial balance"
 TB=$(api GET "/reports/trial-balance?to=2026-03-31")
 check "the report runs"                  '"title":"Trial balance"' "$TB"
+check "it carries input credit as an asset"  'CGST Input Credit'   "$TB"
+check "and output tax as a liability"        'CGST Payable'        "$TB"
 check "debits equal credits"             '"balanced":true'         "$TB"
 check "and the difference is exactly nil" '"difference":"0.0000"'  "$TB"
 check "with no warnings"                 '"warnings":[]'           "$TB"

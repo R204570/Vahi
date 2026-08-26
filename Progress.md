@@ -7,13 +7,13 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-26 (session 8)
+**Last updated:** 2026-08-26 (session 9)
 
 | | |
 |---|---|
 | Release target | **R1 — Books that balance** |
 | R1 exit criterion | *A CA can audit a month of entries and the trial balance ties* |
-| Status against it | **Partly met.** The trial balance is built and ties — verified over real postings, including rounding. Purchases and payments are still missing, so there is not yet a full month to audit. |
+| Status against it | **Close.** Both sides of the business post and the trial balance ties across them — sales, purchases, input credit and reverse charge. Payments are the remaining gap: invoices are raised and never settled, so a month can be audited but not aged. |
 
 ---
 
@@ -25,9 +25,11 @@ double-entry ledger — entirely through the browser. Everything that makes that
 ledger trustworthy is enforced by the database rather than by application code,
 and each of those guarantees has a test that tries to break it.
 
-What is missing from R1 is the other half of the books: money going out
-(purchases), money moving (payments), and the reports that prove the whole thing
-ties.
+Both sides of the business now post — a sale, a supplier bill, its input credit,
+and reverse charge — and the trial balance ties across all of them.
+
+What is missing from R1 is money *moving*: nothing settles an invoice, so
+receivables cannot be aged and the cash position is not yet real.
 
 ---
 
@@ -39,9 +41,9 @@ Every number here is produced by a command, not by counting by hand.
 |---|---|---|
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
-| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 85 modules |
-| Unit + integration | `npm test` | 70 passing |
-| HTTP, against a running API | `npm run smoke` | 62 passing |
+| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 88 modules |
+| Unit + integration | `npm test` | 75 passing |
+| HTTP, against a running API | `npm run smoke` | 70 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -65,7 +67,7 @@ usable but incomplete, with the gap named. **Not started** is honest.
 | F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation. Missing: the ⌘K palette is a button that does nothing. |
 | F5 | Dashboard and insights | **Partial** | Layout and widget registry work; the figures are computed from live invoices. Missing: real KPI queries, the compliance calendar, insight cards. |
 | F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list. Missing: detail view, PDF, amendment, draft editing. |
-| F7 | Purchases and ITC | **Not started** | The voucher type and posting path exist in the engine; nothing above them. |
+| F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Missing: 2B reconciliation, expense-ledger mode in the UI. |
 | F8 | Parties | **Built** | Create, list, search, ledger-backed statement. Every party is a ledger account, so the statement is one query rather than a subsystem to reconcile. |
 | F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
 | F10 | Banking and reconciliation | **Not started** | — |
@@ -143,15 +145,15 @@ guards the gap.
 
 In the order that unblocks the most:
 
-1. **Purchases and ITC.** Half the ledger is missing without it, and the trial
-   balance currently only ever has sales in it.
-2. **Payments and receipts.** Invoices are raised and never settled, so the
-   receivables figure cannot be trusted and ageing cannot exist.
-3. **P&L and balance sheet.** The trial balance proves the ledger ties; these
+1. **Payments and receipts.** Invoices are raised and never settled, so
+   receivables cannot be aged and the cash position is not real. This is now the
+   largest single gap in R1.
+2. **P&L and balance sheet.** The trial balance proves the ledger ties; these
    are what a CA actually reads. The account groups already carry their
    Schedule III heads, so the grouping work is done.
-4. **Invoice detail and PDF.** You can post an invoice and cannot open it.
-5. **Settings.** A GSTIN can only be added during onboarding; nothing can be
+3. **Invoice and bill detail, and PDF.** You can post a document and cannot open
+   it.
+4. **Settings.** A GSTIN can only be added during onboarding; nothing can be
    changed afterwards.
 
 ---

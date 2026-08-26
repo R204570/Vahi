@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 8) · API: 32 routes · 70 tests · 62 HTTP checks ·
-11 invariant · 9 RLS. Web: 14 routes, builds, 0 raw-design-value violations.
+Last reviewed: 2026-08-26 (session 9) · API: 35 routes · 75 tests · 70 HTTP checks ·
+11 invariant · 9 RLS. Web: 16 routes, builds, 0 raw-design-value violations.
 
 ---
 
@@ -60,6 +60,8 @@ a reader would reasonably assume the control is active. It is not.
 | I10 | **P3** | **Idempotency records are never swept.** Rows expire logically after 24 h but nothing deletes them, so the table grows without bound. Needs a scheduled job on the existing queue. |
 | I1 | **P2** | **No outbox consumers.** `OutboxRelay.on()` is never called, so every event is written, drained and discarded. Nothing reacts to `VoucherPosted`. The relay works — proven by the event appearing in the same transaction — but the read side, notifications and e-invoicing all depend on handlers that do not exist yet. |
 | I2 | **P2** | **No OpenAPI document.** TR-5.2 requires OpenAPI 3.1 generated from the Zod schemas, never hand-written. `@nestjs/swagger` is installed and unused. |
+| I10 | **P3** | **Rate limits reset on restart and do not span instances.** The limiter counts through `CachePort`, which is the in-process driver — so a deploy clears every counter, and two API instances would each allow the full limit. Correct for one node, wrong for a fleet. It is the Redis driver's job, and the port is already in place. |
+| W18 | **P3** | **No GSTR-2B reconciliation.** Purchase bills capture the supplier's bill number precisely so they can be matched against what the supplier filed, and nothing does the matching yet. The input credit is the customer's to lose. |
 | W16 | **P3** | **Only one report exists.** The registry, the index, permission gating and CSV export are all built and the trial balance arrives through them — but P&L, balance sheet, party ageing and the GST registers do not. The account groups already carry Schedule III heads, so the grouping work is done. |
 | W17 | **P4** | **Report period controls are as-at only.** `ReportDefinition.period` distinguishes `as-of`, `range` and `financial-year`; the UI offers a single date whatever the report declares. Fine while the only report is point-in-time. |
 | I9 | **P3** | **The two SQL suites still run against the development database.** The TypeScript tests moved to `vahi_test`; `verify-invariants.sql` and `verify-rls.sql` did not, so they still add fixture rows to `vahi`. They are re-runnable, so this is untidiness rather than a hazard — but it is why the dev database has 81 organizations. |
@@ -85,6 +87,10 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (9) | **Purchases and input tax credit** (F7). Bills, returns and debit notes. GST on an inward supply is credit you can claim, so it debits the input accounts rather than crediting the output ones — confusing the two would not merely mis-state the balance sheet, it would double the GST liability in the return, and there is a test asserting the output accounts are untouched. |
+| 2026-08-26 (9) | **Reverse charge books both legs.** Under RCM the supplier charges nothing: the recipient owes the tax *and* may claim it back. Recording only the credit understates the liability; recording only the liability costs the customer money they were entitled to. Both are written, they net to nothing in cash, and the department reads both. Verified: ₹1,800 appears in the input accounts and ₹1,800 in the output accounts, with the supplier owed the taxable value alone. |
+| 2026-08-26 (9) | **The supplier's own bill number is now required** on a purchase. GSTR-2B matches on it, and a bill without one cannot be reconciled against what the supplier filed — so the field that looks like a nicety is the one the input credit depends on. |
+| 2026-08-26 (9) | The smoke suite **reported 58 failures when it had really been rate limited.** Registration is the root of every check below it, so one 429 cascaded. It now detects that at the door, explains that the limiter is working as intended, and exits distinctly — a suite that goes red for an environmental reason trains everyone to ignore red. |
 | 2026-08-26 (8) | **Nothing computed the trial balance** — the R1 exit criterion (PRD §5.1) and the report every ledger constraint exists to make come out even. Built through a new `ReportRegistry`, so adding the next report is a file and a line. Verified over real postings including rounding: ₹40,644.1842 on both sides, with the round-off account absorbing the difference across three rounded invoices, exactly as it is meant to. |
 | 2026-08-26 (8) | The trial balance **reports a difference as an incident, not as a number.** A database that rejects an unbalanced voucher at commit cannot produce an out-of-balance trial balance, so if one appears a constraint has been bypassed — and the report says that, in those words, rather than printing a difference at the bottom for someone to reconcile. |
 | 2026-08-26 (7) | **Onboarding validated a GSTIN and then threw it away** (W13). There was no write endpoint at all — the user typed their registration, watched it validate, pressed continue, and it vanished. Worse than never asking: they would have believed it was on file until their first invoice taxed the wrong way. Added `POST /companies/:id/gst-registrations`, which derives the state code from the number rather than asking again, makes the first registration primary, and refuses duplicates. |

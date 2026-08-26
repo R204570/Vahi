@@ -8,6 +8,7 @@ import { PostingEngine } from '../src/modules/ledger/application/posting-engine.
 import { ChartOfAccountsResolver } from '../src/modules/ledger/infrastructure/chart-of-accounts.resolver.js';
 import { NumberAllocator } from '../src/modules/ledger/infrastructure/number-allocator.js';
 import { salesInvoiceType, creditNoteType } from '../src/modules/billing/domain/sales-invoice.type.js';
+import { purchaseBillType } from '../src/modules/purchases/domain/purchase-bill.type.js';
 import { CompanyProvisioner } from '../src/app/provisioning/company-provisioner.service.js';
 import { trialBalanceReport } from '../src/modules/reporting/domain/trial-balance.report.js';
 
@@ -65,6 +66,7 @@ let orgId = '';
 let companyId = '';
 let financialYearId = '';
 let customerId = '';
+let supplierId = '';
 const actorId = '00000000-0000-4000-8000-000000000001';
 
 /** Runs `work` with the RLS scope set, exactly as the API does per request. */
@@ -80,6 +82,7 @@ async function scoped<T>(work: (tx: never) => Promise<T>): Promise<T> {
 beforeAll(async () => {
   registry.register(salesInvoiceType);
   registry.register(creditNoteType);
+  registry.register(purchaseBillType);
 
   // The organization is created by the owner: it predates any tenant scope.
   const org = await owner.organization.create({
@@ -146,6 +149,34 @@ beforeAll(async () => {
       select: { id: true },
     });
     customerId = party.id;
+
+    const payables = await t.accountGroup.findFirstOrThrow({
+      where: { companyId, name: 'Trade Payables' },
+      select: { id: true },
+    });
+    const supplierAccount = await t.ledgerAccount.create({
+      data: {
+        companyId,
+        groupId: payables.id,
+        code: 'C-0001',
+        name: 'Nandi Fabrics',
+        accountKind: 'party',
+      },
+      select: { id: true },
+    });
+    const supplier = await t.party.create({
+      data: {
+        companyId,
+        code: 'S-0001',
+        name: 'Nandi Fabrics',
+        role: 'supplier',
+        gstin: '29AAGCB7383J1Z4',
+        stateCode: '29',
+        ledgerAccountId: supplierAccount.id,
+      },
+      select: { id: true },
+    });
+    supplierId = supplier.id;
   });
 });
 
@@ -513,5 +544,116 @@ describe('the trial balance', () => {
       trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
     );
     expect((result.summary as { difference: string }).difference).toBe('0.0000');
+  });
+});
+
+describe('purchase bills', () => {
+  const bill = (over: Partial<VoucherDraft> = {}): VoucherDraft => ({
+    kind: 'purchase_bill',
+    companyId,
+    financialYearId,
+    voucherDate: '2025-06-20',
+    partyId: supplierId,
+    placeOfSupply: '27',
+    // The supplier's number, not ours. GSTR-2B matches on it.
+    reference: 'NF/2025/8841',
+    lines: [{ lineNo: 1, description: 'Grey cloth', quantity: '200', rate: '180', gstRate: '5' }],
+    ...over,
+  });
+
+  it('debits input credit rather than crediting output tax', async () => {
+    const posted = await scoped((tx) => engine.post(tx, { draft: bill(), actorId }));
+
+    const lines = await scoped(async (tx) =>
+      (tx as unknown as PrismaClient).journalLine.findMany({
+        where: { voucherId: posted.id },
+        select: { debit: true, credit: true, account: { select: { code: true } } },
+      }),
+    );
+
+    const codes = lines.map((l) => l.account.code);
+    // 1410/1411 are input credit — an asset. 2210/2211 are output — a liability.
+    // Confusing the two would double the GST liability in the return.
+    expect(codes).toContain('1410');
+    expect(codes).toContain('1411');
+    expect(codes).not.toContain('2210');
+
+    const input = lines.filter((l) => l.account.code.startsWith('141'));
+    for (const line of input) {
+      expect(Money.of(line.debit.toString()).isPositive()).toBe(true);
+    }
+  });
+
+  it('credits the supplier, not the customer', async () => {
+    const posted = await scoped((tx) => engine.post(tx, { draft: bill(), actorId }));
+    const lines = await scoped(async (tx) =>
+      (tx as unknown as PrismaClient).journalLine.findMany({
+        where: { voucherId: posted.id },
+        select: { debit: true, credit: true, account: { select: { code: true } } },
+      }),
+    );
+
+    const supplierLine = lines.find((l) => l.account.code === 'C-0001');
+    expect(supplierLine).toBeDefined();
+    expect(Money.of(supplierLine!.credit.toString()).isPositive()).toBe(true);
+    expect(Money.of(supplierLine!.debit.toString()).isZero()).toBe(true);
+  });
+
+  it('insists on the supplier bill number', async () => {
+    await expect(
+      scoped((tx) => engine.post(tx, { draft: bill({ reference: '' }), actorId })),
+    ).rejects.toThrow(/GSTR-2B/i);
+  });
+
+  /**
+   * The one people get wrong. Under reverse charge the supplier charges no tax:
+   * the recipient owes it *and* may claim it back. Booking only the credit
+   * understates the liability; booking only the liability costs the customer
+   * money they were entitled to. Both legs, always.
+   */
+  it('books both legs of a reverse-charge supply', async () => {
+    const posted = await scoped((tx) =>
+      engine.post(tx, { draft: bill({ isReverseCharge: true }), actorId }),
+    );
+
+    const lines = await scoped(async (tx) =>
+      (tx as unknown as PrismaClient).journalLine.findMany({
+        where: { voucherId: posted.id },
+        select: { debit: true, credit: true, account: { select: { code: true } } },
+      }),
+    );
+
+    const codes = lines.map((l) => l.account.code);
+    expect(codes, 'input credit leg missing').toContain('1410');
+    expect(codes, 'output liability leg missing').toContain('2210');
+
+    const inputTax = Money.sum(
+      lines.filter((l) => l.account.code.startsWith('141')).map((l) => Money.of(l.debit.toString())),
+    );
+    const outputTax = Money.sum(
+      lines.filter((l) => l.account.code.startsWith('221')).map((l) => Money.of(l.credit.toString())),
+    );
+    // Equal and opposite: no cash effect, two figures the department reads.
+    expect(inputTax.toString()).toBe(outputTax.toString());
+    expect(inputTax.isZero()).toBe(false);
+
+    // The supplier is owed the taxable value only — they charged no tax.
+    // Compared as Money: Prisma's Decimal renders 36000, the ledger scale is
+    // 36000.0000, and they are the same amount.
+    const supplierLine = lines.find((l) => l.account.code === 'C-0001');
+    expect(Money.of(supplierLine!.credit.toString()).toString()).toBe(
+      Money.of('36000').toString(), // 200 × 180, no tax charged
+    );
+  });
+
+  it('leaves the trial balance tying', async () => {
+    await scoped((tx) => engine.post(tx, { draft: bill(), actorId }));
+    await scoped((tx) => engine.post(tx, { draft: bill({ isReverseCharge: true }), actorId }));
+
+    const result = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
+    );
+    expect((result.summary as { difference: string }).difference).toBe('0.0000');
+    expect((result.summary as { balanced: boolean }).balanced).toBe(true);
   });
 });

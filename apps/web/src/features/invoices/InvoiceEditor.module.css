@@ -138,3 +138,27 @@
 .serverError { background: var(--neg-soft); }
 .serverError h3 { color: var(--neg); }
 .serverError p { font-size: var(--text-12); color: var(--ink-2); line-height: var(--leading-snug); margin: 0; }
+
+/* ---- reverse charge -------------------------------------------------------
+   Shared with the purchase editor, which reuses this stylesheet because the two
+   documents are the same shape. A second copy would drift from this one. */
+.rcm {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+  margin-top: var(--space-7);
+  padding: var(--space-6) var(--space-7);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.rcm input { accent-color: var(--action); margin-top: var(--space-1); }
+.rcm span { display: grid; gap: var(--space-2); }
+.rcm strong { font-size: var(--text-12-5); font-weight: var(--weight-semibold); }
+.rcm em {
+  font-style: normal;
+  font-size: var(--text-11);
+  color: var(--ink-3);
+  line-height: var(--leading-snug);
+  max-width: 60ch;
+}

@@ -1,0 +1,236 @@
+import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import { pageQuerySchema, voucherStatusSchema } from '@vahi/contracts';
+import { z } from 'zod';
+import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
+import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
+import { RequirePermission } from '../../../kernel/http/auth.guard.js';
+import { currentPrincipal } from '../../../kernel/http/request-context.js';
+import { zodBody } from '../../../kernel/http/zod.pipe.js';
+import { LEDGER_PORT, type LedgerPort } from '../../ledger/contracts/ledger.port.js';
+
+const lineSchema = z.object({
+  lineNo: z.number().int().positive(),
+  itemId: z.string().uuid().nullish(),
+  description: z.string().trim().min(1).max(500),
+  hsnCode: z.string().trim().max(8).nullish(),
+  uqc: z.string().length(3).nullish(),
+  quantity: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  rate: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  discountPct: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
+  gstRate: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
+  /** Expense-ledger mode: book straight to an account rather than to an item. */
+  ledgerAccountId: z.string().uuid().nullish(),
+});
+
+const createBillSchema = z.object({
+  kind: z.enum(['purchase_bill', 'purchase_return', 'debit_note']).default('purchase_bill'),
+  financialYearId: z.string().uuid(),
+  voucherDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  partyId: z.string().uuid(),
+  placeOfSupply: z.string().length(2),
+  /** The supplier's bill number. GSTR-2B matches on it, so it is required. */
+  reference: z.string().trim().min(1).max(120),
+  isReverseCharge: z.boolean().default(false),
+  narration: z.string().trim().max(1000).nullish(),
+  supersedesId: z.string().uuid().nullish(),
+  lines: z.array(lineSchema).min(1),
+  post: z.boolean().default(true),
+});
+
+@Controller('api/v1/purchases')
+export class PurchaseController {
+  constructor(
+    private readonly db: TenantDb,
+    @Inject(LEDGER_PORT) private readonly ledger: LedgerPort,
+  ) {}
+
+  @Get()
+  @RequirePermission('purchase:read')
+  async list(@Query() query: Record<string, string>) {
+    const principal = this.principal();
+    const page = pageQuerySchema.parse(query);
+    const status = query.status ? voucherStatusSchema.parse(query.status) : undefined;
+
+    return this.db.withCompany(principal, async (tx) => {
+      const cursor = page.cursor ? decodeCursor(page.cursor) : null;
+
+      const rows = await tx.voucher.findMany({
+        where: {
+          companyId: principal.companyId!,
+          kind: { in: ['purchase_bill', 'purchase_return', 'debit_note'] },
+          ...(status ? { status } : {}),
+          ...(cursor
+            ? {
+                OR: [
+                  { voucherDate: { lt: new Date(cursor.date) } },
+                  { voucherDate: new Date(cursor.date), id: { lt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ voucherDate: 'desc' }, { id: 'desc' }],
+        take: page.limit + 1,
+        select: {
+          id: true,
+          number: true,
+          reference: true,
+          kind: true,
+          status: true,
+          voucherDate: true,
+          dueDate: true,
+          grandTotal: true,
+          taxTotal: true,
+          isReverseCharge: true,
+          party: { select: { id: true, name: true, gstin: true } },
+        },
+      });
+
+      const hasMore = rows.length > page.limit;
+      const items = hasMore ? rows.slice(0, page.limit) : rows;
+      const last = items[items.length - 1];
+
+      return {
+        items: items.map((v) => ({
+          ...v,
+          voucherDate: v.voucherDate.toISOString().slice(0, 10),
+          dueDate: v.dueDate?.toISOString().slice(0, 10) ?? null,
+          grandTotal: v.grandTotal.toString(),
+          taxTotal: v.taxTotal.toString(),
+        })),
+        nextCursor:
+          hasMore && last
+            ? encodeCursor({ date: last.voucherDate.toISOString().slice(0, 10), id: last.id })
+            : null,
+        prevCursor: null,
+      };
+    });
+  }
+
+  @Get(':id')
+  @RequirePermission('purchase:read')
+  async detail(@Param('id') id: string) {
+    const principal = this.principal();
+
+    const bill = await this.db.withCompany(principal, async (tx) =>
+      tx.voucher.findFirst({
+        where: { id },
+        select: {
+          id: true,
+          number: true,
+          reference: true,
+          kind: true,
+          status: true,
+          voucherDate: true,
+          dueDate: true,
+          placeOfSupply: true,
+          isReverseCharge: true,
+          narration: true,
+          subtotal: true,
+          discountTotal: true,
+          taxTotal: true,
+          roundOff: true,
+          grandTotal: true,
+          party: { select: { id: true, name: true, gstin: true } },
+          lines: {
+            orderBy: { lineNo: 'asc' },
+            select: {
+              lineNo: true,
+              description: true,
+              hsnCode: true,
+              quantity: true,
+              rate: true,
+              taxableValue: true,
+              gstRate: true,
+              taxes: { select: { component: true, rate: true, amount: true } },
+            },
+          },
+        },
+      }),
+    );
+
+    if (!bill) throw new NotFoundError('That bill');
+
+    return {
+      ...bill,
+      voucherDate: bill.voucherDate.toISOString().slice(0, 10),
+      dueDate: bill.dueDate?.toISOString().slice(0, 10) ?? null,
+      subtotal: bill.subtotal.toString(),
+      discountTotal: bill.discountTotal.toString(),
+      taxTotal: bill.taxTotal.toString(),
+      roundOff: bill.roundOff.toString(),
+      grandTotal: bill.grandTotal.toString(),
+      lines: bill.lines.map((l) => ({
+        ...l,
+        quantity: l.quantity.toString(),
+        rate: l.rate.toString(),
+        taxableValue: l.taxableValue.toString(),
+        gstRate: l.gstRate.toString(),
+        taxes: l.taxes.map((t) => ({
+          component: t.component,
+          rate: t.rate.toString(),
+          amount: t.amount.toString(),
+        })),
+      })),
+    };
+  }
+
+  @Post()
+  @RequirePermission('purchase:post', 'purchase:create')
+  async create(@Body(zodBody(createBillSchema)) input: z.infer<typeof createBillSchema>) {
+    const principal = this.principal();
+
+    const draft = {
+      kind: input.kind,
+      companyId: principal.companyId!,
+      financialYearId: input.financialYearId,
+      voucherDate: input.voucherDate,
+      dueDate: input.dueDate ?? null,
+      partyId: input.partyId,
+      placeOfSupply: input.placeOfSupply,
+      isReverseCharge: input.isReverseCharge,
+      // The supplier's number, not ours. Ours is allocated internally.
+      reference: input.reference,
+      narration: input.narration ?? null,
+      supersedesId: input.supersedesId ?? null,
+      lines: input.lines.map((l) => ({
+        ...l,
+        discountPct: l.discountPct ?? '0',
+        discountAmount: '0',
+        gstRate: l.gstRate ?? '0',
+      })),
+    };
+
+    if (!input.post) {
+      return this.db.withCompany(principal, (tx) =>
+        this.ledger.saveDraft(tx, { draft, actorId: principal.userId }),
+      );
+    }
+
+    return this.db.posting(principal, (tx) =>
+      this.ledger.post(tx, { draft, actorId: principal.userId }),
+    );
+  }
+
+  private principal() {
+    const principal = currentPrincipal();
+    if (!principal) throw new UnauthenticatedError();
+    if (!principal.companyId) {
+      throw new NotFoundError('No company is selected. Choose one before recording bills');
+    }
+    return principal;
+  }
+}
+
+function encodeCursor(value: { date: string; id: string }): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function decodeCursor(cursor: string): { date: string; id: string } {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    return { date: String(parsed.date), id: String(parsed.id) };
+  } catch {
+    throw new NotFoundError('That page cursor is not valid');
+  }
+}
