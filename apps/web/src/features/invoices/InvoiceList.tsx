@@ -45,7 +45,13 @@ export function InvoiceList() {
       key: 'number',
       header: 'Number',
       width: '18ch',
-      render: (row) => <span data-numeric>{row.number ?? '—'}</span>,
+      // The number is the handle people reach for, so it is what opens the
+      // document rather than a separate action column.
+      render: (row) => (
+        <Link to={`/app/invoices/${row.id}`} className="table-link">
+          <span data-numeric>{row.number ?? 'Draft'}</span>
+        </Link>
+      ),
     },
     {
       key: 'date',

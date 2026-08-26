@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 11) · API: 45 routes · 92 tests · 89 HTTP checks ·
-11 invariant · 9 RLS. Web: 18 routes, builds, 0 raw-design-value violations.
+Last reviewed: 2026-08-26 (session 12) · API: 45 routes · 105 tests · 95 HTTP checks ·
+11 invariant · 9 RLS. Web: 19 routes, builds, 0 raw-design-value violations.
 
 ---
 
@@ -61,6 +61,8 @@ a reader would reasonably assume the control is active. It is not.
 | I1 | **P2** | **No outbox consumers.** `OutboxRelay.on()` is never called, so every event is written, drained and discarded. Nothing reacts to `VoucherPosted`. The relay works — proven by the event appearing in the same transaction — but the read side, notifications and e-invoicing all depend on handlers that do not exist yet. |
 | I2 | **P2** | **No OpenAPI document.** TR-5.2 requires OpenAPI 3.1 generated from the Zod schemas, never hand-written. `@nestjs/swagger` is installed and unused. |
 | I10 | **P3** | **Rate limits reset on restart and do not span instances.** The limiter counts through `CachePort`, which is the in-process driver — so a deploy clears every counter, and two API instances would each allow the full limit. Correct for one node, wrong for a fleet. It is the Redis driver's job, and the port is already in place. |
+| W23 | **P3** | **Purchase bills cannot be opened.** Invoices now have a document view; bills do not. Same shape, and `GET /purchases/:id` already returns most of what it needs. |
+| W24 | **P3** | **No server-rendered PDF.** The invoice prints correctly from the browser, which is how many small businesses produce one — but emailing it to a customer needs the render worker (headless Chromium, network-denied, technical_req §2), which does not exist. |
 | W20 | **P3** | **Payments to suppliers have no screen.** The `payment` voucher type, the API and the allocation logic all handle them; only the receipt side has a UI. |
 | W21 | **P4** | **The chart of accounts is read-only.** `GET /accounts` exists; nothing creates or re-groups an account. It belongs with Settings, and a half-built editor for the structure every posting depends on would be worse than none. |
 | W18 | **P3** | **No GSTR-2B reconciliation.** Purchase bills capture the supplier's bill number precisely so they can be matched against what the supplier filed, and nothing does the matching yet. The input credit is the customer's to lose. |
@@ -89,6 +91,9 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (12) | **You could post an invoice and not open it** (W1 remainder). A document view carrying everything Rule 46 requires on the face of a tax invoice — supplier name, address and GSTIN, HSN per line, place of supply, reverse-charge marker — plus the two views only we see: the ledger entries and what has settled it. The journal sits on the same page because *which accounts did this touch* is the first question asked about any document. |
+| 2026-08-26 (12) | **Amount in words** (PRD AC8, Rule 46), in Indian numbering. One lakh is not one hundred thousand — writing the latter on an Indian invoice is wrong, and it is the first thing a customer notices. Worth the care because it is the only figure on the page that cannot be checked by adding a column up, and if the words disagree with the numerals the words are what a court reads. 18 tests. |
+| 2026-08-26 (12) | The print stylesheet **omits the ledger entries and the settlement history**. The customer is owed the invoice; our chart of accounts is not their business. Line items are also kept from splitting across a page break, because half a row at the foot of page one is what gets an invoice queried. |
 | 2026-08-26 (11) | **The financial statements** (F12). Profit and loss, balance sheet and receivables ageing, all through the registry — adding the last three changed no controller, no route and no page, which is what the registry was for. Grouped by the Schedule III heads the chart of accounts has carried since day one, so the statutory shape falls out of the data rather than a mapping table somebody maintains. |
 | 2026-08-26 (11) | The balance sheet **includes the current period result inside equity**, which is the thing most often got wrong. Assets equal liabilities plus equity only once the year is counted — profit is money the business owes its owners — and showing the difference at the bottom as a rounding note would be worse than showing nothing. Verified: 32,400 = 20,400 + 12,000, with the profit figure asserted equal to the one the P&L reports. |
 | 2026-08-26 (11) | **Ageing buckets measure from the due date, not the invoice date** (W19). An invoice on 60-day terms raised ninety days ago is thirty days late, not ninety — and a report saying ninety produces an argument with a customer who is right. |

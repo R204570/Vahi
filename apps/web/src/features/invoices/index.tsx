@@ -1,5 +1,6 @@
 import type { FeatureRegistration } from '../../app/registry.ts';
 import { Icons } from '../../ui/primitives/Icon.tsx';
+import { InvoiceDetail } from './InvoiceDetail.tsx';
 import { InvoiceEditor } from './InvoiceEditor.tsx';
 import { InvoiceList } from './InvoiceList.tsx';
 import { invoiceNewSkin } from './skin/invoice-new.skin.ts';
@@ -21,10 +22,17 @@ export const register: FeatureRegistration = (r) => {
       permission: 'invoice:read',
     },
     {
+      // Declared before ':id' so the static segment is not swallowed by it.
       path: '/app/invoices/new',
       page: 'invoice-new',
       component: InvoiceEditor,
       permission: 'invoice:create',
+    },
+    {
+      path: '/app/invoices/$id',
+      page: 'invoice-detail',
+      component: InvoiceDetail,
+      permission: 'invoice:read',
     },
   );
 

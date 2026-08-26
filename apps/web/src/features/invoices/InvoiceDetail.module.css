@@ -1,0 +1,230 @@
+.loading { font-size: var(--text-13); color: var(--ink-3); }
+
+.status { display: flex; gap: var(--space-4); margin-bottom: var(--space-7); flex-wrap: wrap; }
+
+/* ---- the document ---------------------------------------------------------
+   Sized and spaced like something that will be printed, because it will be. */
+.document {
+  max-width: 860px;
+  padding: var(--space-12) !important;
+}
+
+.docHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-10);
+  padding-bottom: var(--space-8);
+  border-bottom: var(--border-strong) solid var(--rule-strong);
+  flex-wrap: wrap;
+}
+
+.supplierName {
+  font-size: var(--text-20);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+}
+.legalName { font-size: var(--text-12); color: var(--ink-2); margin-top: var(--space-2); }
+.gstin {
+  font-family: var(--font-mono);
+  font-size: var(--text-11);
+  color: var(--ink-2);
+  margin-top: var(--space-3);
+  letter-spacing: var(--tracking-wide);
+}
+
+.docTitle { text-align: right; }
+.docTitle > span {
+  font-family: var(--font-mono);
+  font-size: var(--text-10-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  color: var(--ink-3);
+}
+.docTitle dl { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
+.docTitle dl > div { display: flex; justify-content: flex-end; gap: var(--space-5); }
+.docTitle dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+}
+.docTitle dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-12-5); color: var(--ink); }
+
+.parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-10);
+  padding: var(--space-8) 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+@media (max-width: 640px) { .parties { grid-template-columns: 1fr; } }
+
+.parties h3 {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  margin-bottom: var(--space-4);
+}
+.partyName { font-size: var(--text-14); font-weight: var(--weight-medium); }
+.unregistered { font-size: var(--text-11); color: var(--ink-3); margin-top: var(--space-3); }
+.reference { font-family: var(--font-mono); font-size: var(--text-11); color: var(--ink-2); margin-top: var(--space-3); }
+
+/* ---- lines ---------------------------------------------------------------- */
+.lines { width: 100%; border-collapse: collapse; font-size: var(--text-12-5); margin-top: var(--space-8); }
+.lines thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  padding: var(--space-4) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--rule-strong);
+}
+.lines tbody td {
+  padding: var(--space-5) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  vertical-align: top;
+}
+
+.colNo { width: 3ch; color: var(--ink-3); font-family: var(--font-mono); }
+.colHsn { width: 10ch; font-family: var(--font-mono); font-size: var(--text-11); }
+.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* The rate and the money it produces, stacked — an accountant checks the rate
+   against the HSN and the amount against the total, and wants both in one cell. */
+.taxAmount { display: block; font-size: var(--text-11); color: var(--ink-3); margin-top: var(--space-1); }
+
+/* ---- totals --------------------------------------------------------------- */
+.totals {
+  display: grid;
+  justify-content: end;
+  gap: var(--space-5);
+  padding: var(--space-7) 0;
+  border-bottom: var(--border-strong) solid var(--rule-strong);
+}
+.totals dl { display: grid; gap: var(--space-3); min-width: 260px; }
+.totals dl > div { display: flex; justify-content: space-between; gap: var(--space-8); }
+.totals dt { font-size: var(--text-12); color: var(--ink-2); }
+.totals dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-12); }
+
+.grand {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-8);
+  min-width: 260px;
+  padding-top: var(--space-4);
+  border-top: var(--border-hairline) solid var(--rule);
+}
+.grand > span {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+}
+
+.words {
+  padding: var(--space-6) 0;
+  font-size: var(--text-12-5);
+  color: var(--ink);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.narration {
+  padding: var(--space-6) 0;
+  font-size: var(--text-12);
+  color: var(--ink-2);
+  line-height: var(--leading-relaxed);
+}
+
+.docFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-top: var(--space-10);
+  font-size: var(--text-11);
+  color: var(--ink-3);
+  flex-wrap: wrap;
+}
+.signature { text-align: right; }
+
+/* ---- internal views ------------------------------------------------------- */
+.internal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--section-gap);
+  margin-top: var(--section-gap);
+}
+@media (max-width: 900px) { .internal { grid-template-columns: 1fr; } }
+
+.journalCard { min-width: 0; }
+
+.toolbarLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+}
+
+.journal { width: 100%; border-collapse: collapse; font-size: var(--text-table); }
+.journal thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.journal tbody td {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.journal tbody tr:last-child td { border-bottom: none; }
+
+.settlementTotal td {
+  border-top: var(--border-hairline) solid var(--rule-strong);
+  font-weight: var(--weight-semibold);
+}
+
+.nothing { padding: var(--space-10) var(--space-7); font-size: var(--text-12); color: var(--ink-3); }
+
+/* ===========================================================================
+   Print.
+
+   What leaves the building is the document and nothing else — no navigation,
+   no ledger entries, no settlement history. The customer is owed the invoice;
+   our chart of accounts is not their business.
+   =========================================================================== */
+@media print {
+  :global(.rail),
+  :global(header),
+  .status,
+  .internal {
+    display: none !important;
+  }
+
+  .document {
+    max-width: none;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  /* A line item must not be split across a page break — half a row at the
+     bottom of page one is the kind of thing that gets an invoice queried. */
+  .lines tbody tr { break-inside: avoid; }
+  .totals, .words, .docFoot { break-inside: avoid; }
+
+  @page { margin: 16mm; }
+}

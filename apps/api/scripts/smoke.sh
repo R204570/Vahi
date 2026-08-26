@@ -400,6 +400,20 @@ check "a reverse-charge bill posts" '"status":"posted"' "$RCM"
 check "it appears in the list"      'NF/2025/8841'      "$(api GET /purchases)"
 echo
 
+# --- opening a document ------------------------------------------------------
+# You could post an invoice and not open it. The detail payload carries what
+# Rule 46 requires on the face of the document, plus the two views only we see:
+# the ledger entries and what has settled it.
+echo "Invoice detail"
+DETAIL=$(api GET "/invoices/$INVOICE_ID")
+check "the supplier is named"          '"supplier"'        "$DETAIL"
+check "with the GSTIN Rule 46 requires" '27AAPFU0939F1ZV'  "$DETAIL"
+check "the buyer is named"             'Sunrise Garments'  "$DETAIL"
+check "HSN appears per line"           '"hsnCode"'         "$DETAIL"
+check "the ledger entries come with it" '"journal"'        "$DETAIL"
+check "and the settlement position"    '"outstanding"'     "$DETAIL"
+echo
+
 # --- receipts and allocation -------------------------------------------------
 # Until a receipt clears an invoice, every invoice ever raised is outstanding
 # and the cash position is fiction.

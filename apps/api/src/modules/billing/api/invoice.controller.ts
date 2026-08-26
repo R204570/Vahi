@@ -161,6 +161,54 @@ export class InvoiceController {
 
     if (!invoice) throw new NotFoundError('That invoice');
 
+    /**
+     * Everything Rule 46 requires on the face of a tax invoice, fetched here
+     * rather than assembled in the browser: the supplier's own name, address
+     * and GSTIN are not optional decoration, and an invoice missing them is not
+     * a valid document however correct its arithmetic.
+     */
+    const [company, journal, allocations] = await this.db.withCompany(principal, async (tx) => {
+      return Promise.all([
+        tx.company.findFirstOrThrow({
+          where: { id: principal.companyId! },
+          select: {
+            legalName: true,
+            tradeName: true,
+            branding: true,
+            gstRegistrations: {
+              select: { gstin: true, stateCode: true, legalName: true, address: true, isPrimary: true },
+            },
+          },
+        }),
+        // The accounting view. Shown beside the commercial one because "which
+        // accounts did this touch" is the question an auditor opens with, and
+        // making them derive it from the totals wastes their afternoon.
+        tx.journalLine.findMany({
+          where: { voucherId: id },
+          orderBy: { lineNo: 'asc' },
+          select: {
+            lineNo: true,
+            debit: true,
+            credit: true,
+            narration: true,
+            account: { select: { code: true, name: true } },
+          },
+        }),
+        // What has settled it, so the document says whether it is still owed.
+        tx.allocation.findMany({
+          where: { settledId: id },
+          orderBy: { allocatedAt: 'asc' },
+          select: {
+            amount: true,
+            allocatedAt: true,
+            settlement: { select: { id: true, number: true, voucherDate: true, kind: true } },
+          },
+        }),
+      ]);
+    });
+
+    const settled = allocations.reduce((sum, a) => sum + Number(a.amount), 0);
+
     return {
       ...invoice,
       voucherDate: invoice.voucherDate.toISOString().slice(0, 10),
@@ -171,6 +219,34 @@ export class InvoiceController {
       cessTotal: invoice.cessTotal.toString(),
       roundOff: invoice.roundOff.toString(),
       grandTotal: invoice.grandTotal.toString(),
+      supplier: {
+        legalName: company.gstRegistrations[0]?.legalName ?? company.legalName,
+        tradeName: company.tradeName,
+        gstin: company.gstRegistrations.find((g) => g.isPrimary)?.gstin ?? null,
+        stateCode: company.gstRegistrations.find((g) => g.isPrimary)?.stateCode ?? null,
+        address: company.gstRegistrations.find((g) => g.isPrimary)?.address ?? {},
+        branding: company.branding,
+      },
+      journal: journal.map((j) => ({
+        lineNo: j.lineNo,
+        code: j.account.code,
+        name: j.account.name,
+        debit: j.debit.toString(),
+        credit: j.credit.toString(),
+        narration: j.narration,
+      })),
+      allocations: allocations.map((a) => ({
+        amount: a.amount.toString(),
+        allocatedAt: a.allocatedAt.toISOString(),
+        settlement: {
+          id: a.settlement.id,
+          number: a.settlement.number,
+          kind: a.settlement.kind,
+          voucherDate: a.settlement.voucherDate.toISOString().slice(0, 10),
+        },
+      })),
+      settled: settled.toFixed(4),
+      outstanding: (Number(invoice.grandTotal) - settled).toFixed(4),
       lines: invoice.lines.map((l) => ({
         ...l,
         quantity: l.quantity.toString(),

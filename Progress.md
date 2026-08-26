@@ -7,7 +7,7 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-26 (session 11)
+**Last updated:** 2026-08-26 (session 12)
 
 | | |
 |---|---|
@@ -44,8 +44,8 @@ Every number here is produced by a command, not by counting by hand.
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
 | Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 96 modules |
-| Unit + integration | `npm test` | 92 passing |
-| HTTP, against a running API | `npm run smoke` | 89 passing |
+| Unit + integration | `npm test` | 105 passing |
+| HTTP, against a running API | `npm run smoke` | 95 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -68,7 +68,7 @@ usable but incomplete, with the gap named. **Not started** is honest.
 | F3 | Onboarding and migration | **Partial** | Business and GSTIN steps, both persisting. Missing: Numbering, Import (Tally/Excel), Team, Plan — four of PRD §6.3's six steps. |
 | F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation. Missing: the ⌘K palette is a button that does nothing. |
 | F5 | Dashboard and insights | **Partial** | Layout and widget registry work; the figures are computed from live invoices. Missing: real KPI queries, the compliance calendar, insight cards. |
-| F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list. Missing: detail view, PDF, amendment, draft editing. |
+| F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list, and a document view carrying everything Rule 46 requires — supplier GSTIN, HSN per line, place of supply, amount in words — that prints correctly. Missing: server-rendered PDF for emailing, amendment, draft editing. |
 | F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Missing: 2B reconciliation, expense-ledger mode in the UI. |
 | F8 | Parties | **Built** | Create, list, search, ledger-backed statement. Every party is a ledger account, so the statement is one query rather than a subsystem to reconcile. |
 | F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
@@ -150,12 +150,16 @@ In the order that unblocks the most:
 R1's exit criterion is met. What remains is the work that makes it usable day to
 day, in the order that unblocks the most:
 
-1. **Invoice and bill detail, and PDF.** You can post a document and cannot open
-   it, let alone send it to a customer. The most visible gap left.
-2. **Settings.** A GSTIN can only be added during onboarding; nothing can be
-   changed afterwards.
+1. **Settings.** A GSTIN can only be added during onboarding; nothing can be
+   changed afterwards. The most obviously missing surface.
+2. **Purchase bill detail.** Invoices open; bills do not. The same shape, and
+   the endpoint already returns most of it.
 3. **Supplier payments have no screen.** The voucher type, the API and the
    allocation logic all handle them; only the receipt side has a UI.
+4. **A server-rendered PDF for emailing.** The document prints correctly from
+   the browser today, which is how many small businesses actually produce one.
+   Attaching it to an email needs the render worker — headless Chromium in a
+   network-denied sandbox (technical_req §2) — and that is its own piece.
 4. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
    and tie, which is the whole reason R1 came first.
 
