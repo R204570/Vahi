@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { FilesystemStorageAdapter } from './adapters/filesystem-storage.adapter.js';
+import { ConsoleMailerAdapter } from './adapters/console-mailer.adapter.js';
 import { MemoryCacheAdapter } from './adapters/memory-cache.adapter.js';
 import { PostgresQueueAdapter } from './adapters/postgres-queue.adapter.js';
 import { APP_CONFIG, loadConfig, type AppConfig } from './config/env.js';
@@ -14,6 +15,7 @@ import { OutboxRelay } from './outbox/outbox-relay.service.js';
 import { OutboxService } from './outbox/outbox.service.js';
 import { CACHE_PORT } from './ports/cache.port.js';
 import { QUEUE_PORT } from './ports/queue.port.js';
+import { MAILER_PORT } from './ports/mailer.port.js';
 import { STORAGE_PORT } from './ports/storage.port.js';
 import { PermissionRegistry } from './registry/permission.registry.js';
 import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
@@ -42,6 +44,7 @@ import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
     { provide: QUEUE_PORT, useClass: PostgresQueueAdapter },
     { provide: CACHE_PORT, useClass: MemoryCacheAdapter },
     { provide: STORAGE_PORT, useClass: FilesystemStorageAdapter },
+    { provide: MAILER_PORT, useClass: ConsoleMailerAdapter },
 
     OutboxService,
     OutboxRelay,
@@ -60,6 +63,7 @@ import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
     QUEUE_PORT,
     CACHE_PORT,
     STORAGE_PORT,
+    MAILER_PORT,
     OutboxService,
     OutboxRelay,
     VoucherTypeRegistry,

@@ -301,6 +301,16 @@ BADCODE=$(api POST /auth/mfa/confirm '{"totp": "000000"}')
 check "a wrong code is refused" 'not right' "$BADCODE"
 echo
 
+# --- password reset (SEC: no account enumeration) ----------------------------
+# The response must be identical whether or not the address has an account.
+# A "no such user" here is a free enumeration oracle: point it at a list of
+# addresses and it reports which companies use Vahi.
+echo "Password reset"
+check "a reset for a known address is accepted"   '204' "$(status POST /auth/forgot-password "{\"email\": \"$EMAIL\"}")"
+check "a reset for an unknown address looks the same" '204'   "$(status POST /auth/forgot-password '{"email": "definitely-nobody@vahi.test"}')"
+check "a junk reset token is refused" '"valid":false'   "$(api GET '/auth/reset-password/check?token=not-a-real-token-at-all')"
+echo
+
 # --- session -----------------------------------------------------------------
 echo "Session"
 check "refresh rotates the token"    '"ok":true' "$(api POST /auth/refresh)"

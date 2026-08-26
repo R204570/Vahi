@@ -1,4 +1,5 @@
-import { Link, useRouterState } from '@tanstack/react-router';
+import { useRouterState } from '@tanstack/react-router';
+import { Link } from '../ui/primitives/Link.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { navSections } from './registry.ts';
 import { useSession } from './session.tsx';

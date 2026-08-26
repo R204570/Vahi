@@ -1,0 +1,90 @@
+.split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+
+/* On a phone the only thing that matters is the form. */
+@media (max-width: 860px) {
+  .split { grid-template-columns: 1fr; }
+  .pitch { display: none; }
+}
+
+.pitch {
+  background: var(--navy);
+  color: #e8ecf2;
+  padding: var(--space-14) var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+.mark {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-32);
+  letter-spacing: var(--tracking-tighter);
+  line-height: var(--leading-tight);
+  color: #fff;
+}
+.dot { width: var(--space-3); height: var(--space-3); border-radius: var(--radius-full); background: var(--pos); }
+
+.line {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+  max-width: 12ch;
+  color: #fff;
+}
+.line em { font-style: italic; }
+
+.points { display: grid; gap: var(--space-9); margin: 0; max-width: 46ch; }
+.points dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: #fff;
+  margin-bottom: var(--space-3);
+}
+.points dd { margin: 0; font-size: var(--text-13); line-height: var(--leading-relaxed); color: #a9b4c4; }
+
+.foot {
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: #8895a8;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12);
+  background: var(--bg);
+}
+
+.form { width: 100%; max-width: 380px; }
+
+.head { margin-bottom: var(--space-10); }
+.head h1 {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-32);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  margin-bottom: var(--space-5);
+}
+.head p { color: var(--ink-2); font-size: var(--text-14); line-height: var(--leading-relaxed); }
+
+.footer {
+  margin-top: var(--space-10);
+  padding-top: var(--space-8);
+  border-top: var(--border-hairline) solid var(--rule);
+  font-size: var(--text-13);
+  color: var(--ink-2);
+  text-align: center;
+}
+.footer a { color: var(--accent); }
+.footer a:hover { color: var(--navy); text-decoration: underline; text-underline-offset: var(--space-1); }

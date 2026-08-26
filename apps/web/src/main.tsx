@@ -8,6 +8,7 @@ import { queryClient } from './lib/query.ts';
 
 import './ui/tokens/base.css';
 import './ui/recipes/surface.css';
+import './ui/tokens/site.css';
 
 /**
  * Features register before the router is built, because the route tree is

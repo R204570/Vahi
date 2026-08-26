@@ -5,7 +5,7 @@ import { dashboardSkin } from './skin/dashboard.skin.ts';
 
 export const register: FeatureRegistration = (r) => {
   r.routes({
-    path: '/',
+    path: '/app',
     page: 'dashboard',
     component: Dashboard,
     permission: 'company:read',
@@ -15,7 +15,7 @@ export const register: FeatureRegistration = (r) => {
     id: 'dashboard',
     section: 'Overview',
     label: 'Dashboard',
-    to: '/',
+    to: '/app',
     icon: <Icons.dashboard size={14} />,
     kbd: 'G D',
     permission: 'company:read',
@@ -26,7 +26,7 @@ export const register: FeatureRegistration = (r) => {
     id: 'dashboard.open',
     label: 'Go to dashboard',
     kbd: 'G D',
-    run: (navigate) => navigate('/'),
+    run: (navigate) => navigate('/app'),
   });
 
   r.skin(dashboardSkin);

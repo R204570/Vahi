@@ -1,5 +1,6 @@
 import type { FeatureRegistration } from './registry.ts';
 import { register as auth } from '../features/auth/index.tsx';
+import { register as site } from '../features/site/index.tsx';
 import { register as dashboard } from '../features/dashboard/index.tsx';
 import { register as invoices } from '../features/invoices/index.tsx';
 import { register as parties } from '../features/parties/index.tsx';
@@ -16,7 +17,10 @@ import { register as parties } from '../features/parties/index.tsx';
  * makes "disable a module and the app still boots" testable rather than hoped.
  */
 export const features: readonly FeatureRegistration[] = [
+  // Public: the marketing site owns '/', and authentication sits beside it.
+  site,
   auth,
+  // Behind the sign-in guard, mounted under '/app'.
   dashboard,
   invoices,
   parties,

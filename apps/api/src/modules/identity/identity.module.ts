@@ -8,6 +8,7 @@ import {
 import { AuthController } from './api/auth.controller.js';
 import { SESSION_PORT } from './contracts/index.js';
 import { AuthService } from './application/auth.service.js';
+import { PasswordResetService } from './application/password-reset.service.js';
 import { SessionService } from './application/session.service.js';
 
 const MODULE = 'identity';
@@ -35,7 +36,12 @@ const MODULE = 'identity';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionService, { provide: SESSION_PORT, useExisting: SessionService }],
+  providers: [
+    AuthService,
+    SessionService,
+    PasswordResetService,
+    { provide: SESSION_PORT, useExisting: SessionService },
+  ],
   exports: [SESSION_PORT, JwtModule],
 })
 export class IdentityModule implements OnModuleInit {
