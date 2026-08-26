@@ -10,7 +10,7 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-26 (session 6) · API: 26 routes · 66 tests · 48 HTTP checks ·
+Last reviewed: 2026-08-26 (session 7) · API: 29 routes · 66 tests · 56 HTTP checks ·
 11 invariant · 9 RLS. Web: 13 routes, builds, 0 raw-design-value violations.
 
 ---
@@ -40,9 +40,8 @@ a reader would reasonably assume the control is active. It is not.
 
 | # | P | Issue |
 |---|---|---|
-| W13 | **P3** | **Onboarding covers two steps of six.** Business and GSTIN are built; Numbering, Import, Team and Plan (PRD §6.3) are not. Deliberate — a wizard step collecting settings the product does not read yet wastes the user's time and then lies about it — but the GSTIN entered in step two is not yet persisted, so it has to be re-entered in Settings. |
+| W13 | **P3** | **Onboarding covers two steps of six.** Business and GSTIN are built and both persist. Numbering, Import, Team and Plan (PRD §6.3) are not — deliberate, since a wizard step collecting settings the product does not read yet wastes the user's time and then lies about it. |
 | W14 | **P3** | **The invoice editor cannot save a draft or amend a posted invoice.** It posts, and that is all. `saveDraft` exists on the server and `?post=false` reaches it, but there is no UI and no `PATCH /invoices/:id`. |
-| W15 | **P3** | **No item picker in the editor.** `GET /items` now exists and the line rows do not use it — descriptions, HSN and rates are all typed by hand every time. |
 | W3 | **P3** | **The command palette is a button that does nothing.** ⌘K is rendered in the topbar and `r.commands()` entries are collected, but nothing consumes them. The registry side is done; the dialog is not. |
 | W4 | **P3** | **No dashboard widgets are registered.** `allWidgets()` is wired through to the grid and returns an empty list, so the section never renders. The extension point works; nothing extends it yet. |
 | W5 | **P3** | **Dashboard KPIs are summed on the client.** Honest for now — the figures come from the same documents the Invoices page lists, so the two cannot disagree — but it fetches every invoice to add four numbers. Needs a read model (Architecture §7.1) once document counts are real. |
@@ -61,7 +60,7 @@ a reader would reasonably assume the control is active. It is not.
 | I10 | **P3** | **Idempotency records are never swept.** Rows expire logically after 24 h but nothing deletes them, so the table grows without bound. Needs a scheduled job on the existing queue. |
 | I1 | **P2** | **No outbox consumers.** `OutboxRelay.on()` is never called, so every event is written, drained and discarded. Nothing reacts to `VoucherPosted`. The relay works — proven by the event appearing in the same transaction — but the read side, notifications and e-invoicing all depend on handlers that do not exist yet. |
 | I2 | **P2** | **No OpenAPI document.** TR-5.2 requires OpenAPI 3.1 generated from the Zod schemas, never hand-written. `@nestjs/swagger` is installed and unused. |
-| I3 | **P2** | **Tests write to the development database.** *(Bit us this session: a fixed phone number in a crypto test matched the user a previous run had created.)* `posting.e2e.spec.ts` and the two SQL suites all run against `vahi`. A developer's data and the test fixtures share a database, and `db:reset` destroys both. Needs a separate `vahi_test` and a `NODE_ENV=test` datasource. |
+| I9 | **P3** | **The two SQL suites still run against the development database.** The TypeScript tests moved to `vahi_test`; `verify-invariants.sql` and `verify-rls.sql` did not, so they still add fixture rows to `vahi`. They are re-runnable, so this is untidiness rather than a hazard — but it is why the dev database has 81 organizations. |
 | I4 | **P3** | **`verify-rls.sql` leaves artefacts.** It creates `rls_fixture` and `rls_results` as permanent tables in `public` and grants on them. Should be `TEMP`, but temp tables do not survive `SET ROLE`, so it needs a different shape — perhaps a dedicated `verification` schema dropped at the end. |
 | I5 | **P3** | **No CI configuration.** `npm run gate` exists and passes; nothing runs it automatically. The modularity acceptance tests (MOD-1…MOD-7) are only partly represented — MOD-1 (disable each module in turn) and MOD-7 (adapter swap) have no test at all. |
 | I6 | **P3** | **`npm run smoke` is not in `npm run gate`.** It needs a running server, so it cannot simply be appended; it needs a start/wait/stop wrapper. |
@@ -84,6 +83,10 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-08-26 (7) | **Onboarding validated a GSTIN and then threw it away** (W13). There was no write endpoint at all — the user typed their registration, watched it validate, pressed continue, and it vanished. Worse than never asking: they would have believed it was on file until their first invoice taxed the wrong way. Added `POST /companies/:id/gst-registrations`, which derives the state code from the number rather than asking again, makes the first registration primary, and refuses duplicates. |
+| 2026-08-26 (7) | **No item picker** (W15). Every line's description, HSN and rate were retyped on every invoice. Added a proper ARIA combobox — `aria-activedescendant` and arrow keys rather than moving focus — that narrows as you type and still accepts free text, so a one-off supply does not force you to create a master record first. |
+| 2026-08-26 (7) | **Tests shared the development database** (I3) — the cause of two false results already. `npm run db:test:setup` now creates `vahi_test`, and the suites prefer it. Verified: a full run left the dev database's 81 organizations untouched and created exactly one in the test database. |
+| 2026-08-26 (7) | `setup-test-db.mjs` passed Prisma's `?schema=public` to psql, which rejects it as an invalid URI parameter. Query parameters are now stripped for the admin connection. |
 | 2026-08-26 (6) | **Every percentage discount was silently ignored.** `computeLine` tested `line.discountAmount` for truthiness, and callers default it to the *string* `'0'` — which is truthy — so the percentage branch was never reached and the customer was charged full price. A ₹42,298 invoice posted as ₹43,610. Found by walking the whole flow end to end, not by any unit test: every existing test passed either no discount or a percentage with no amount alongside it. Now compares the value rather than the presence, with three regression tests and two smoke checks. |
 | 2026-08-26 (6) | **The GST calculator was API-only** (W1's real blocker). A live tax preview would have meant reimplementing GST in the browser — two implementations that drift, showing the user one total and posting another. Moved to `@vahi/contracts`, where both sides run the same function; the tax-engine module re-exports it, so its boundary and the dependency rules are unchanged. |
 | 2026-08-26 (6) | **The invoice editor did not exist** (W1) and the "New invoice" buttons were inert. Line grid, customer picker, place-of-supply derivation, live totals and a supply-type explanation. |

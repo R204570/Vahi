@@ -1,0 +1,57 @@
+.wrap { position: relative; width: 100%; }
+
+/* Matches the editor's cell styling: no chrome until focused, so the grid reads
+   as a sheet rather than as a form made of boxes. */
+.input {
+  width: 100%;
+  height: var(--row-h);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0 var(--space-4);
+  font-size: var(--text-table);
+  color: var(--ink);
+  outline: none;
+}
+.input:hover { border-color: var(--rule); }
+.input:focus { border-color: var(--rule-focus); background: var(--surface); }
+.input::placeholder { color: var(--ink-4); }
+
+.list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: var(--z-dropdown);
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  background: var(--surface);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  max-height: 260px;
+  overflow-y: auto;
+  min-width: 280px;
+}
+
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--text-12-5);
+}
+.option[data-highlighted] { background: var(--surface-2); }
+
+.label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint { font-family: var(--font-mono); font-size: var(--text-10); color: var(--ink-3); white-space: nowrap; }
+.trailing {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-11);
+  color: var(--ink-2);
+  white-space: nowrap;
+}

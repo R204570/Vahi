@@ -72,6 +72,26 @@ export function Onboarding() {
     onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
   });
 
+  /**
+   * The GSTIN is saved here rather than merely displayed. Showing a validated
+   * number, accepting it, and then discarding it is worse than never asking:
+   * the user believes their registration is on file, and finds out it is not
+   * when their first invoice taxes the wrong way.
+   */
+  const saveGstin = useMutation({
+    mutationFn: () =>
+      api.post<{ id: string; gstin: string; stateCode: string; isPrimary: boolean }>(
+        `/companies/${companyId}/gst-registrations`,
+        { gstin },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'context'] });
+      setStep('done');
+      setErrors({});
+    },
+    onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
+  });
+
   const finish = () => {
     void queryClient.invalidateQueries({ queryKey: ['auth', 'context'] });
     router.navigate({ to: '/app' as never });
@@ -178,9 +198,10 @@ export function Onboarding() {
                 placeholder="27AAPFU0939F1ZV"
                 hint="15 characters. We check the check digit before saving."
                 errors={
-                  gstin.length === 15 && !gstinValid
+                  errors.gstin ??
+                  (gstin.length === 15 && !gstinValid
                     ? ['That GSTIN fails its check digit — please re-read it from the certificate.']
-                    : undefined
+                    : undefined)
                 }
               />
 
@@ -207,10 +228,11 @@ export function Onboarding() {
               <Button
                 variant="primary"
                 fullWidth
-                disabled={!gstinValid && !skipGstin}
-                onClick={() => setStep('done')}
+                disabled={!gstinValid}
+                loading={saveGstin.isPending}
+                onClick={() => saveGstin.mutate()}
               >
-                {gstinValid ? 'Save and continue' : 'Continue'}
+                Save and continue
               </Button>
               <button
                 type="button"
@@ -222,6 +244,12 @@ export function Onboarding() {
               >
                 I am not registered for GST yet
               </button>
+
+              {saveGstin.error instanceof ApiError && !errors.gstin && (
+                <p className={styles.error} role="alert">
+                  {saveGstin.error.message}
+                </p>
+              )}
             </div>
           </Surface>
         )}
@@ -237,6 +265,9 @@ export function Onboarding() {
               A Schedule III chart of accounts is in place, {financialYearOf(business.booksBeginOn).label}{' '}
               and the two years after it are open, and invoice numbering starts at
               one.
+              {skipGstin
+                ? ' Add your GSTIN in Settings when you register — until then documents are issued as a bill of supply.'
+                : ` Supplies from ${GST_STATE_CODES[stateCodeFromGstin(gstin) ?? ''] ?? 'your state'} will be taxed accordingly.`}
             </p>
 
             <ul className={styles.next}>

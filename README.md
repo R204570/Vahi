@@ -16,11 +16,12 @@ cp .env.example .env          # then fill in the three key values, see below
 createdb vahi                 # or: psql -U postgres -c 'CREATE DATABASE vahi'
 npm run db:migrate -w @vahi/api
 npm run db:seed -w @vahi/api  # UQC codes, HSN starter set, system roles
+npm run db:test:setup         # a separate vahi_test, so tests never touch your data
 npm test
 
 npm run dev -w @vahi/api      # API on http://localhost:3001
 npm run dev -w @vahi/web      # App on http://localhost:5173
-npm run smoke                 # 43 checks over real HTTP against the API
+npm run smoke                 # 56 checks over real HTTP against the API
 ```
 
 The web dev server proxies `/api` to the API, so the browser sees one origin.
@@ -79,7 +80,7 @@ Three suites, all of which print a pass/fail table and exit non-zero on failure:
 
 ```bash
 npm run verify:db     # the two SQL suites, against the live database
-npm run smoke         # 33 HTTP checks against a running API
+npm run smoke         # 56 HTTP checks against a running API
 npm run verify:all    # both
 ```
 

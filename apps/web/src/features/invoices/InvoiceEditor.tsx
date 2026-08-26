@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useKeys, useSession } from '../../app/session.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { Button, IconButton } from '../../ui/primitives/Button.tsx';
+import { Combobox, type ComboboxOption } from '../../ui/primitives/Combobox.tsx';
 import { Field, SelectField } from '../../ui/primitives/Field.tsx';
 import { Icons } from '../../ui/primitives/Icon.tsx';
 import { Money } from '../../ui/primitives/Money.tsx';
@@ -19,6 +20,16 @@ interface PartyOption {
   gstin: string | null;
   stateCode: string | null;
   paymentTermsDays: number;
+}
+
+interface ItemOption {
+  id: string;
+  sku: string;
+  name: string;
+  hsnCode: string | null;
+  uqc: string | null;
+  gstRate: string | null;
+  saleRate: string | null;
 }
 
 interface CompanyDetail {
@@ -45,6 +56,12 @@ export function InvoiceEditor() {
   const { data: parties } = useQuery({
     queryKey: keys.parties({ role: 'customer' }),
     queryFn: () => api.get<{ items: PartyOption[] }>('/parties', { role: 'customer', limit: 200 }),
+    enabled: Boolean(companyId),
+  });
+
+  const { data: items } = useQuery({
+    queryKey: [...keys.scope, 'items'],
+    queryFn: () => api.get<{ items: ItemOption[] }>('/items', { limit: 200 }),
     enabled: Boolean(companyId),
   });
 
@@ -215,6 +232,7 @@ export function InvoiceEditor() {
                       key={line.key}
                       line={line}
                       index={index}
+                      items={items?.items ?? []}
                       amount={tax.lines.find((l) => l.lineNo === index + 1)?.lineTotal.toString() ?? '0'}
                       onChange={(patch) => setLine(line.key, patch)}
                       onRemove={() => removeLine(line.key)}
@@ -307,6 +325,7 @@ export function InvoiceEditor() {
 function LineRow({
   line,
   index,
+  items,
   amount,
   onChange,
   onRemove,
@@ -314,21 +333,48 @@ function LineRow({
 }: {
   readonly line: DraftLine;
   readonly index: number;
+  readonly items: readonly ItemOption[];
   readonly amount: string;
   readonly onChange: (patch: Partial<DraftLine>) => void;
   readonly onRemove: () => void;
   readonly onEnter: () => void;
 }) {
+  const options: ComboboxOption[] = items.map((item) => ({
+    id: item.id,
+    label: item.name,
+    hint: item.hsnCode ?? undefined,
+    trailing: item.saleRate ? `₹${item.saleRate}` : undefined,
+  }));
+
   return (
     <tr>
       <td className={styles.colNo}>{index + 1}</td>
       <td>
-        <input
-          className={styles.cell}
+        <Combobox
           value={line.description}
-          onChange={(e) => onChange({ description: e.target.value })}
+          ariaLabel={`Line ${index + 1} description`}
           placeholder="What is being supplied"
-          aria-label={`Line ${index + 1} description`}
+          options={options}
+          onTextChange={(text) =>
+            // Typing over a chosen item breaks the link: the line no longer
+            // describes that item, and keeping the id would put the wrong one
+            // on the document.
+            onChange({ description: text, itemId: null })
+          }
+          onSelect={(option) => {
+            const item = items.find((i) => i.id === option.id);
+            if (!item) return;
+            // Everything the item knows, filled at once. Not retyping its HSN
+            // and rate on every invoice is the entire point of an item master.
+            onChange({
+              itemId: item.id,
+              description: item.name,
+              hsnCode: item.hsnCode ?? '',
+              uqc: item.uqc,
+              rate: item.saleRate ?? line.rate,
+              gstRate: item.gstRate ?? line.gstRate,
+            });
+          }}
         />
       </td>
       <td>

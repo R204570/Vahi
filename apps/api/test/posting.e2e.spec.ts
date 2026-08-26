@@ -29,19 +29,27 @@ import { CompanyProvisioner } from '../src/app/provisioning/company-provisioner.
  *
  *   npx dotenv -e .env -- npx vitest run --root apps/api
  */
-function required(name: string): string {
-  const value = process.env[name];
+/**
+ * Prefers the dedicated test database, so a run cannot destroy a developer's
+ * data and a fixture left behind cannot change what a later run measures.
+ *
+ *   npm run db:test:setup
+ */
+function required(testName: string, fallbackName: string): string {
+  const value = process.env[testName] ?? process.env[fallbackName];
   if (!value) {
     throw new Error(
-      `${name} is not set. Run the tests through dotenv: ` +
-        `npx dotenv -e .env -- npx vitest run --root apps/api`,
+      `Neither ${testName} nor ${fallbackName} is set. Run the tests through ` +
+        `npm test -w @vahi/api, and create the test database with npm run db:test:setup.`,
     );
   }
   return value;
 }
 
-const prisma = new PrismaClient({ datasourceUrl: required('APP_DATABASE_URL') });
-const owner = new PrismaClient({ datasourceUrl: required('DATABASE_URL') });
+const prisma = new PrismaClient({
+  datasourceUrl: required('TEST_APP_DATABASE_URL', 'APP_DATABASE_URL'),
+});
+const owner = new PrismaClient({ datasourceUrl: required('TEST_DATABASE_URL', 'DATABASE_URL') });
 
 const registry = new VoucherTypeRegistry();
 const outbox = new OutboxService();

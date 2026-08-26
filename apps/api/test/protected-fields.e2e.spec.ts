@@ -15,9 +15,30 @@ import { ProtectedFields } from '../src/kernel/crypto/protected-fields.service.j
  * commented out of the write path, which is exactly the failure this is for.
  */
 
+/**
+ * Prefers the dedicated test database, so a run cannot destroy a developer's
+ * data and a fixture left behind cannot change what a later run measures.
+ *
+ *   npm run db:test:setup
+ */
+function required(testName: string, fallbackName: string): string {
+  const value = process.env[testName] ?? process.env[fallbackName];
+  if (!value) {
+    throw new Error(
+      `Neither ${testName} nor ${fallbackName} is set. Run through ` +
+        `npm test -w @vahi/api, and create the test database with npm run db:test:setup.`,
+    );
+  }
+  return value;
+}
+
 const config = loadConfig({
   ...process.env,
   NODE_ENV: 'test',
+  // The vault and the crypto services read their URLs from config, so the
+  // override has to happen here too or they would open the dev database.
+  DATABASE_URL: required('TEST_DATABASE_URL', 'DATABASE_URL'),
+  APP_DATABASE_URL: required('TEST_APP_DATABASE_URL', 'APP_DATABASE_URL'),
 } as NodeJS.ProcessEnv);
 
 const prisma = new PrismaClient({ datasourceUrl: config.db.appUrl });

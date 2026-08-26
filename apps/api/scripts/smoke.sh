@@ -156,6 +156,27 @@ check "chart of accounts is seeded" '31'             "$(json "$COMPANY" 'd.accou
 echo "  company=$COMPANY_ID"
 echo
 
+# --- GSTIN registration ------------------------------------------------------
+# The regression this guards: onboarding validated a GSTIN, accepted it, and
+# then discarded it. The user believed their registration was on file and would
+# have found out otherwise when their first invoice taxed the wrong way.
+echo "GST registration"
+GSTREG=$(api POST "/companies/$COMPANY_ID/gst-registrations" '{"gstin": "27AAPFU0939F1ZV"}')
+check "a GSTIN is saved against the company" '"stateCode":"27"' "$GSTREG"
+check "the first one becomes primary"        '"isPrimary":true'  "$GSTREG"
+check "it reads back on the company"         '27AAPFU0939F1ZV'   "$(api GET "/companies/$COMPANY_ID")"
+check "a duplicate is refused" 'already registered'   "$(api POST "/companies/$COMPANY_ID/gst-registrations" '{"gstin": "27AAPFU0939F1ZV"}')"
+check "an invalid check digit never reaches the database" 'check digit'   "$(api POST "/companies/$COMPANY_ID/gst-registrations" '{"gstin": "27AAPFU0939F1ZX"}')"
+echo
+
+# --- item master -------------------------------------------------------------
+echo "Items"
+ITEM=$(api POST /items '{"name": "Cotton fabric 40s", "hsnCode": "5208", "gstRate": "5", "saleRate": "250"}')
+check "an item is created with an allocated SKU" '"sku":"SKU-0001"' "$ITEM"
+check "and is listed for the editor's picker"    'Cotton fabric 40s' "$(api GET /items)"
+check "HSN lookup returns the rate in force"     '"gstRate":"5"'     "$(api GET '/hsn?q=5208')"
+echo
+
 # --- party -------------------------------------------------------------------
 echo "Adding a customer"
 PARTY=$(api POST /parties '{

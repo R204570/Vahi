@@ -28,7 +28,8 @@
     "gate": "npm run typecheck && npm run lint && npm run boundaries && npm run test",
     "verify:db": "npm run verify:invariants -w @vahi/api && npm run verify:rls -w @vahi/api",
     "smoke": "npm run smoke -w @vahi/api",
-    "verify:all": "npm run verify:db && npm run smoke"
+    "verify:all": "npm run verify:db && npm run smoke",
+    "db:test:setup": "npm run db:test:setup -w @vahi/api"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
