@@ -18,6 +18,7 @@ import { QUEUE_PORT } from './ports/queue.port.js';
 import { MAILER_PORT } from './ports/mailer.port.js';
 import { STORAGE_PORT } from './ports/storage.port.js';
 import { PermissionRegistry } from './registry/permission.registry.js';
+import { ReportRegistry } from './registry/report.registry.js';
 import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
 
 /**
@@ -51,6 +52,7 @@ import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
 
     VoucherTypeRegistry,
     PermissionRegistry,
+    ReportRegistry,
   ],
   exports: [
     APP_CONFIG,
@@ -68,6 +70,7 @@ import { VoucherTypeRegistry } from './registry/voucher-type.registry.js';
     OutboxRelay,
     VoucherTypeRegistry,
     PermissionRegistry,
+    ReportRegistry,
   ],
 })
 export class KernelModule {}

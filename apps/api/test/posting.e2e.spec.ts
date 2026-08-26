@@ -9,6 +9,7 @@ import { ChartOfAccountsResolver } from '../src/modules/ledger/infrastructure/ch
 import { NumberAllocator } from '../src/modules/ledger/infrastructure/number-allocator.js';
 import { salesInvoiceType, creditNoteType } from '../src/modules/billing/domain/sales-invoice.type.js';
 import { CompanyProvisioner } from '../src/app/provisioning/company-provisioner.service.js';
+import { trialBalanceReport } from '../src/modules/reporting/domain/trial-balance.report.js';
 
 /**
  * The vertical slice, against a real PostgreSQL.
@@ -437,5 +438,80 @@ describe('adding a document type at runtime (MOD-2)', () => {
     } finally {
       remove();
     }
+  });
+});
+
+describe('the trial balance', () => {
+  /**
+   * PRD §5.1 makes this the exit criterion for R1: *a CA can audit a month of
+   * entries and the trial balance ties*. Every constraint in the ledger exists
+   * so that this comes out even, and until something computes it, none of that
+   * is demonstrated to anyone who does not read SQL.
+   */
+  it('ties after everything this suite has posted', async () => {
+    const result = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
+    );
+
+    const summary = result.summary as {
+      totalDebit: string;
+      totalCredit: string;
+      difference: string;
+      balanced: boolean;
+      accounts: number;
+    };
+
+    expect(summary.accounts).toBeGreaterThan(0);
+    expect(summary.difference).toBe('0.0000');
+    expect(summary.balanced).toBe(true);
+    expect(summary.totalDebit).toBe(summary.totalCredit);
+    expect(result.warnings).toHaveLength(0);
+  });
+
+  it('shows each account on one side only', async () => {
+    const result = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
+    );
+
+    // A figure in both columns for the same account is how a reader loses
+    // confidence in the whole page.
+    for (const row of result.rows as Array<{ code: string; debit: string; credit: string }>) {
+      const bothSides = Number(row.debit) !== 0 && Number(row.credit) !== 0;
+      expect(bothSides, `${row.code} has figures in both columns`).toBe(false);
+    }
+  });
+
+  it('respects the as-of date', async () => {
+    const early = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2025-04-02' }),
+    );
+    const late = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
+    );
+
+    expect(early.rows.length).toBeLessThan(late.rows.length);
+    // Whatever the cut-off, it still has to tie.
+    expect((early.summary as { balanced: boolean }).balanced).toBe(true);
+  });
+
+  it('still ties after a credit note reverses part of an invoice', async () => {
+    const invoice = await scoped((tx) => engine.post(tx, { draft: draft(), actorId }));
+    await scoped((tx) =>
+      engine.post(tx, {
+        draft: draft({
+          kind: 'credit_note',
+          supersedesId: invoice.id,
+          lines: [
+            { lineNo: 1, description: 'Returned', quantity: '5', rate: '250', gstRate: '5' },
+          ],
+        }),
+        actorId,
+      }),
+    );
+
+    const result = await scoped((tx) =>
+      trialBalanceReport.run(tx as never, { companyId, to: '2026-03-31' }),
+    );
+    expect((result.summary as { difference: string }).difference).toBe('0.0000');
   });
 });

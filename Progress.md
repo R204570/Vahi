@@ -1,0 +1,176 @@
+# Vahi — progress
+
+Where the build stands against [PRD.md](PRD.md), [technical_req.md](technical_req.md),
+[Architecture.md](Architecture.md) and [database.md](database.md).
+
+Updated at the end of every working session, alongside [issues.md](issues.md).
+Where the two disagree, issues.md is the more current — this file is the map,
+that one is the list.
+
+**Last updated:** 2026-08-26 (session 8)
+
+| | |
+|---|---|
+| Release target | **R1 — Books that balance** |
+| R1 exit criterion | *A CA can audit a month of entries and the trial balance ties* |
+| Status against it | **Partly met.** The trial balance is built and ties — verified over real postings, including rounding. Purchases and payments are still missing, so there is not yet a full month to audit. |
+
+---
+
+## 1. The one-line summary
+
+A visitor can reach the landing page, sign up, set up a company with a verified
+GSTIN, add a customer and an item, and post a GST invoice that lands in a real
+double-entry ledger — entirely through the browser. Everything that makes that
+ledger trustworthy is enforced by the database rather than by application code,
+and each of those guarantees has a test that tries to break it.
+
+What is missing from R1 is the other half of the books: money going out
+(purchases), money moving (payments), and the reports that prove the whole thing
+ties.
+
+---
+
+## 2. Verification, at a glance
+
+Every number here is produced by a command, not by counting by hand.
+
+| Gate | Command | Result |
+|---|---|---|
+| Types | `tsc --noEmit` (api + web) | clean |
+| Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
+| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 85 modules |
+| Unit + integration | `npm test` | 70 passing |
+| HTTP, against a running API | `npm run smoke` | 62 passing |
+| Database invariants | `verify-invariants.sql` | 11 passing |
+| Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
+
+The last two matter most and are worth being precise about: they do not assert
+that the code is careful. They connect as the application's own database role
+and *attempt* each forbidden thing — an unbalanced voucher, an edit to a posted
+invoice, a read of another tenant's row — and require it to fail.
+
+---
+
+## 3. Features (PRD §7)
+
+**Built** means working end to end and covered by a test. **Partial** means
+usable but incomplete, with the gap named. **Not started** is honest.
+
+| | Feature | Status | What exists / what is missing |
+|---|---|---|---|
+| F1 | Marketing site | **Partial** | Landing, product, pricing, security. Missing: `gst`, `integrations`, `cas`, `contact`. Statistics on the landing page are placeholders and must be replaced or removed before it is public. |
+| F2 | Identity and access | **Built** | Registration, sign-in, TOTP with backup codes, rotating refresh tokens with family revocation, progressive lockout, password reset, device list, the policy engine, 25 permissions across 4 modules. Missing: OIDC, WebAuthn, user invitations. |
+| F3 | Onboarding and migration | **Partial** | Business and GSTIN steps, both persisting. Missing: Numbering, Import (Tally/Excel), Team, Plan — four of PRD §6.3's six steps. |
+| F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation. Missing: the ⌘K palette is a button that does nothing. |
+| F5 | Dashboard and insights | **Partial** | Layout and widget registry work; the figures are computed from live invoices. Missing: real KPI queries, the compliance calendar, insight cards. |
+| F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list. Missing: detail view, PDF, amendment, draft editing. |
+| F7 | Purchases and ITC | **Not started** | The voucher type and posting path exist in the engine; nothing above them. |
+| F8 | Parties | **Built** | Create, list, search, ledger-backed statement. Every party is a ledger account, so the statement is one query rather than a subsystem to reconcile. |
+| F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
+| F10 | Banking and reconciliation | **Not started** | — |
+| F11 | GST compliance | **Not started** | The tax engine and effective-dated rates are built and tested; returns, IRN and e-way bills are not. |
+| F12 | Reports | **Partial** | Trial balance, registry-driven, with CSV export and an as-at date. It ties over real postings and says so; if it ever does not, it reports that a constraint was bypassed rather than showing a difference. Missing: P&L, balance sheet, party ageing, GST registers. |
+| F13 | Fixed assets | **Not started** | — |
+| F14 | Settings | **Not started** | No settings surface at all; GSTINs can only be added during onboarding. |
+| F15 | CA practice console | **Not started** | `practice_authorizations` exists in the schema, unused. |
+| F16 | Subscription | **Not started** | Plans are described on the pricing page and nowhere else. |
+| F17 | Notifications | **Partial** | A `MailerPort` with a console adapter, used by password reset. No in-app notifications, no templates beyond the security ones. |
+| F18 | Theming and extensibility | **Built** | Four token layers, `<Surface role>`, per-page skins, the registries. Verified by the constraint that no component file contains a raw design value. |
+| F19 | AI assistance | **Not started** | Out of scope until R5. |
+
+---
+
+## 4. The constraints that were called binding
+
+These were the two stated non-negotiables. They are the reason several things
+above took longer than a feature-first build would have.
+
+### Modularity (technical_req §3)
+
+| Test | Status |
+|---|---|
+| MOD-1 — disable each module in turn, app still boots | **Not automated.** `DISABLED_MODULES` is implemented and the registries withdraw cleanly; nothing runs the matrix. |
+| MOD-2 — add a voucher type at runtime and post it | **Passing.** A synthetic type is registered mid-test and posts through the engine unchanged. |
+| MOD-3 — add a report via the registry | **Mechanism built.** `ReportRegistry` exists, the trial balance arrives through it, and the index and permission gating are both generated from it. Not yet automated as a runtime-addition test. |
+| MOD-4 — apply a page skin, diff appears on one page | **Not automated.** The mechanism works; there is no visual regression harness. |
+| MOD-5 — zero boundary violations | **Passing**, in CI-ready form. |
+| MOD-6 — zero raw design values | **Passing.** |
+| MOD-7 — swap an adapter for its sandbox | **Partial.** Every external dependency is behind a port with a working local adapter; no automated swap test. |
+
+The dependency graph from Architecture §5 is encoded in
+`.dependency-cruiser.cjs` and enforced. One edge is not in that diagram —
+`ledger → tax-engine` — and it has [an ADR](docs/adr/0001-posting-engine-computes-tax.md)
+explaining why, which is the process the specification prescribes.
+
+### Security (technical_req §7)
+
+| Layer | Status |
+|---|---|
+| L1 Identity | **Built** — Argon2id at spec parameters, TOTP, rotating refresh tokens, breach and pattern checks, progressive lockout, per-IP rate limits. |
+| L2 Authorisation | **Built** — one policy engine, permissions declared per endpoint, an endpoint declaring none is refused. Missing: maker–checker, practice authorisations. |
+| L3 Transport | **Built** — strict CSP, CORS allow-list, CSRF double-submit, `SameSite`, host-prefixed cookies in production. |
+| L4 Tenant isolation | **Built and proven** — RLS `FORCE`d, the app role cannot bypass it, scope is transaction-local so it cannot bleed across a pooled connection. 9 negative tests. |
+| L5 Application | **Partial** — schema validation at every boundary, no string-concatenated SQL, generic errors. Missing: file upload handling, SSRF guards (no outbound URLs yet). |
+| L6 Data protection | **Partial** — envelope encryption with per-tenant keys, TOTP secrets and PANs sealed, blind indexes. Missing: company PAN, key rotation, log redaction. |
+| L7 Audit | **Built** — every mutation recorded, hash-chained, no role can edit it. |
+| L8/L9 Infrastructure | **Not started** — no deployment. |
+
+---
+
+## 5. Where the deviations are
+
+Four choices differ from the documents. All were deliberate, and each is
+implemented as adapter selection rather than as a shortcut, so reversing one is
+a configuration change.
+
+| | Running | Documents say | Reversal cost |
+|---|---|---|---|
+| ORM | Prisma 6 | Drizzle | Would touch every repository. |
+| Queue | PostgreSQL `SKIP LOCKED` | Redis + BullMQ | One provider line in `kernel.module.ts`. |
+| Cache | In-process LRU | Redis | Same. |
+| Storage | Local filesystem | S3 | Same. |
+| Keys | Local master key | AWS KMS | Same. |
+
+The Prisma choice has a consequence worth restating: the things that make this
+schema trustworthy have no Prisma representation, so migrations are hand-written
+SQL and `schema.prisma` is only the typed client's view. `npm run db:drift`
+guards the gap.
+
+---
+
+## 6. What R1 still needs
+
+In the order that unblocks the most:
+
+1. **Purchases and ITC.** Half the ledger is missing without it, and the trial
+   balance currently only ever has sales in it.
+2. **Payments and receipts.** Invoices are raised and never settled, so the
+   receivables figure cannot be trusted and ageing cannot exist.
+3. **P&L and balance sheet.** The trial balance proves the ledger ties; these
+   are what a CA actually reads. The account groups already carry their
+   Schedule III heads, so the grouping work is done.
+4. **Invoice detail and PDF.** You can post an invoice and cannot open it.
+5. **Settings.** A GSTIN can only be added during onboarding; nothing can be
+   changed afterwards.
+
+---
+
+## 7. How to see it for yourself
+
+```bash
+npm install
+cp .env.example .env            # fill the three key values
+createdb vahi
+npm run db:migrate -w @vahi/api
+npm run db:seed -w @vahi/api
+npm run db:test:setup
+
+npm run dev -w @vahi/api        # :3001
+npm run dev -w @vahi/web        # :5173
+
+npm run verify:all              # the SQL suites and 56 HTTP checks
+```
+
+Then open `http://localhost:5173`, sign up, and raise an invoice. The whole path
+described in §1 takes about three minutes.

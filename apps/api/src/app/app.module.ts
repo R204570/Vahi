@@ -10,6 +10,7 @@ import { RateLimitGuard } from '../kernel/http/rate-limit.guard.js';
 import { RequestContextMiddleware } from '../kernel/http/request-context.js';
 import { KernelModule } from '../kernel/kernel.module.js';
 import { PermissionRegistry } from '../kernel/registry/permission.registry.js';
+import { ReportRegistry } from '../kernel/registry/report.registry.js';
 import { VoucherTypeRegistry } from '../kernel/registry/voucher-type.registry.js';
 import { AuditModule } from '../modules/audit/audit.module.js';
 import { AuthorizationModule } from '../modules/authorization/authorization.module.js';
@@ -17,6 +18,7 @@ import { BillingModule } from '../modules/billing/billing.module.js';
 import { IdentityModule } from '../modules/identity/identity.module.js';
 import { LedgerModule } from '../modules/ledger/ledger.module.js';
 import { MastersModule } from '../modules/masters/masters.module.js';
+import { ReportingModule } from '../modules/reporting/reporting.module.js';
 import { TaxEngineModule } from '../modules/tax-engine/tax-engine.module.js';
 import { TenancyModule } from '../modules/tenancy/tenancy.module.js';
 import { HealthController } from './health.controller.js';
@@ -43,6 +45,8 @@ const FEATURE_MODULES = [
   MastersModule,
   // Transactional
   BillingModule,
+  // Read side
+  ReportingModule,
 ];
 
 @Module({
@@ -83,6 +87,7 @@ export class AppModule implements NestModule, OnApplicationBootstrap {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly permissions: PermissionRegistry,
     private readonly voucherTypes: VoucherTypeRegistry,
+    private readonly reports: ReportRegistry,
   ) {}
 
   configure(consumer: MiddlewareConsumer): void {
@@ -95,11 +100,13 @@ export class AppModule implements NestModule, OnApplicationBootstrap {
     for (const module of this.config.disabledModules) {
       this.permissions.removeModule(module);
       this.voucherTypes.removeModule(module);
+      this.reports.removeModule(module);
     }
 
     // Registration is a boot-time activity. Freezing makes a late registration
     // a loud error rather than behaviour that depends on request ordering.
     this.permissions.freeze();
     this.voucherTypes.freeze();
+    this.reports.freeze();
   }
 }

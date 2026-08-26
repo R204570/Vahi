@@ -1,0 +1,97 @@
+.layout { display: grid; grid-template-columns: 200px 1fr; gap: var(--section-gap); align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+.index { display: grid; gap: var(--space-8); position: sticky; top: calc(52px + var(--space-7)); }
+@media (max-width: 900px) { .index { position: static; } }
+
+.groupName {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  color: var(--ink-3);
+  margin-bottom: var(--space-4);
+}
+
+.index ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+
+.index button {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-12-5);
+  color: var(--ink-2);
+}
+.index button:hover { background: var(--surface-2); color: var(--ink); }
+.index button[data-active] {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  box-shadow: inset 2px 0 0 var(--action);
+}
+
+.main { min-width: 0; }
+
+.dateLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+}
+
+.date {
+  height: var(--control-h-sm);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  color: var(--ink);
+}
+.date:focus { border-color: var(--rule-focus); outline: none; }
+
+.warning {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+  padding: var(--space-6) var(--space-7);
+  background: var(--neg-soft);
+  color: var(--ink);
+  font-size: var(--text-12);
+  line-height: var(--leading-relaxed);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.warning svg { color: var(--neg); flex-shrink: 0; margin-top: var(--space-1); }
+
+/* The totals row mirrors the table's own column widths so the figures sit under
+   the columns they total, rather than floating at the end of a flex row. */
+.totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-7);
+  border-top: var(--border-strong) solid var(--rule-strong);
+  background: var(--surface-2);
+}
+
+.totalsLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--neg);
+}
+.totals[data-balanced] .totalsLabel { color: var(--pos); }
+
+.totalsFigures { display: flex; gap: var(--space-8); }
+.totalsFigures > * { width: 16ch; text-align: right; }

@@ -2,6 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { PrismaService } from '../kernel/db/prisma.service.js';
 import { Public } from '../kernel/http/auth.guard.js';
 import { PermissionRegistry } from '../kernel/registry/permission.registry.js';
+import { ReportRegistry } from '../kernel/registry/report.registry.js';
 import { VoucherTypeRegistry } from '../kernel/registry/voucher-type.registry.js';
 
 @Controller('api/v1')
@@ -10,6 +11,7 @@ export class HealthController {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionRegistry,
     private readonly voucherTypes: VoucherTypeRegistry,
+    private readonly reports: ReportRegistry,
   ) {}
 
   @Public()
@@ -25,6 +27,7 @@ export class HealthController {
       registries: {
         permissions: this.permissions.size,
         voucherTypes: this.voucherTypes.size,
+        reports: this.reports.size,
       },
     };
   }
@@ -40,6 +43,12 @@ export class HealthController {
         module: t.module,
         requiresParty: t.requiresParty,
         gstBearing: t.gstBearing,
+      })),
+      reports: this.reports.all().map((r) => ({
+        id: r.id,
+        title: r.title,
+        group: r.group,
+        module: r.module,
       })),
       permissions: this.permissions.all().map((p) => ({
         id: p.id,

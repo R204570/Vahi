@@ -5,6 +5,7 @@ import { register as dashboard } from '../features/dashboard/index.tsx';
 import { register as invoices } from '../features/invoices/index.tsx';
 import { register as onboarding } from '../features/onboarding/index.tsx';
 import { register as parties } from '../features/parties/index.tsx';
+import { register as reports } from '../features/reports/index.tsx';
 
 /**
  * The only place features are wired (TR-3.3.3, Architecture §8.6).
@@ -26,4 +27,5 @@ export const features: readonly FeatureRegistration[] = [
   dashboard,
   invoices,
   parties,
+  reports,
 ];

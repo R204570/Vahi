@@ -347,6 +347,21 @@ check "a reset for an unknown address looks the same" '204'   "$(status POST /au
 check "a junk reset token is refused" '"valid":false'   "$(api GET '/auth/reset-password/check?token=not-a-real-token-at-all')"
 echo
 
+# --- the trial balance -------------------------------------------------------
+# PRD §5.1 makes this the exit criterion for R1: a CA audits a month and the
+# trial balance ties. Every constraint in the ledger exists so that it does, and
+# until something computes it none of that is visible to anyone but a reader of
+# SQL.
+echo "Trial balance"
+TB=$(api GET "/reports/trial-balance?to=2026-03-31")
+check "the report runs"                  '"title":"Trial balance"' "$TB"
+check "debits equal credits"             '"balanced":true'         "$TB"
+check "and the difference is exactly nil" '"difference":"0.0000"'  "$TB"
+check "with no warnings"                 '"warnings":[]'           "$TB"
+check "the index is built from the registry" 'trial-balance'       "$(api GET /reports)"
+check "CSV export is offered"            'Debit,Credit'            "$(api GET '/reports/trial-balance/export.csv?to=2026-03-31')"
+echo
+
 # --- session -----------------------------------------------------------------
 echo "Session"
 check "refresh rotates the token"    '"ok":true' "$(api POST /auth/refresh)"
