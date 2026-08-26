@@ -3,7 +3,7 @@ import {
   PermissionRegistry,
   definePermission,
 } from '../../kernel/registry/permission.registry.js';
-import { HsnController, ItemController } from './api/item.controller.js';
+import { AccountController, HsnController, ItemController } from './api/item.controller.js';
 import { PartyController } from './api/party.controller.js';
 
 const MODULE = 'masters';
@@ -16,7 +16,7 @@ const MODULE = 'masters';
  * masters.hsn_tax_rates, masters.uqc_codes.
  */
 @Module({
-  controllers: [PartyController, ItemController, HsnController],
+  controllers: [PartyController, ItemController, HsnController, AccountController],
 })
 export class MastersModule implements OnModuleInit {
   constructor(private readonly permissions: PermissionRegistry) {}

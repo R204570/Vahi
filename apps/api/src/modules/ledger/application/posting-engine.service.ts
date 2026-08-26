@@ -264,10 +264,23 @@ export class PostingEngine implements LedgerPort {
     taxProfile: 'outward' | 'inward' | 'none',
   ): Promise<PostingContext> {
     if (taxProfile === 'none' || draft.lines.length === 0) {
-      // Journals and contras post directly; their amounts are the postings.
+      /**
+       * A document with no lines and no tax is worth one side of its own
+       * journal — debits and credits are equal, so either side is its value.
+       *
+       * This used to sum the draft's postings and halve them, which was right
+       * only for a journal or a contra, where the caller supplies both sides.
+       * A receipt supplies just the bank leg and lets the voucher type generate
+       * the other, so halving reported it as worth half the money that arrived
+       * — and every allocation against it was then refused as over-applied.
+       *
+       * Summing one side is correct for both shapes.
+       */
       const total = Money.sum(
-        (draft.postings ?? []).map((p) => Money.of(p.debit ?? p.credit ?? '0')),
-      ).dividedBy(2);
+        (draft.postings ?? [])
+          .filter((p) => p.debit && Number(p.debit) > 0)
+          .map((p) => Money.of(p.debit!)),
+      );
       return {
         draft,
         accounts,

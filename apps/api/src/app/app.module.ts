@@ -18,6 +18,7 @@ import { BillingModule } from '../modules/billing/billing.module.js';
 import { IdentityModule } from '../modules/identity/identity.module.js';
 import { LedgerModule } from '../modules/ledger/ledger.module.js';
 import { MastersModule } from '../modules/masters/masters.module.js';
+import { PaymentsModule } from '../modules/payments/payments.module.js';
 import { PurchasesModule } from '../modules/purchases/purchases.module.js';
 import { ReportingModule } from '../modules/reporting/reporting.module.js';
 import { TaxEngineModule } from '../modules/tax-engine/tax-engine.module.js';
@@ -47,6 +48,7 @@ const FEATURE_MODULES = [
   // Transactional
   BillingModule,
   PurchasesModule,
+  PaymentsModule,
   // Read side
   ReportingModule,
 ];

@@ -400,6 +400,41 @@ check "a reverse-charge bill posts" '"status":"posted"' "$RCM"
 check "it appears in the list"      'NF/2025/8841'      "$(api GET /purchases)"
 echo
 
+# --- receipts and allocation -------------------------------------------------
+# Until a receipt clears an invoice, every invoice ever raised is outstanding
+# and the cash position is fiction.
+echo "Receipts"
+CASH_ID=$(json "$(api GET '/accounts?kind=cash')" 'd.items[0] && d.items[0].id')
+check "the chart of accounts is readable" 'Cash in Hand' "$(api GET '/accounts?kind=cash')"
+
+BEFORE=$(api GET "/receipts/outstanding/$PARTY_ID")
+check "the invoice shows as outstanding" 'INV/25-26/0001' "$BEFORE"
+
+RECEIPT=$(api POST /receipts "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-01\", \"partyId\": \"$PARTY_ID\",
+  \"bankAccountId\": \"$CASH_ID\", \"amount\": \"5000\", \"reference\": \"UTR-4471\",
+  \"allocations\": [{\"voucherId\": \"$INVOICE_ID\", \"amount\": \"5000\"}]
+}")
+check "a receipt posts"                '"status":"posted"' "$RECEIPT"
+check "with its own number"            'RC/25-26/'         "$RECEIPT"
+check "and applies to the invoice"     '"allocated":"5000.0000"' "$RECEIPT"
+
+AFTER=$(api GET "/receipts/outstanding/$PARTY_ID")
+# 43,610 invoiced, 5,000 received, so 38,610 remains.
+check "the invoice is outstanding for the balance" '38610.0000' "$AFTER"
+
+# Over-allocation makes an invoice show as over-paid and drives receivables
+# negative — a figure that cannot be explained in an audit.
+OVER=$(api POST /receipts "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-02\", \"partyId\": \"$PARTY_ID\",
+  \"bankAccountId\": \"$CASH_ID\", \"amount\": \"99000\",
+  \"allocations\": [{\"voucherId\": \"$INVOICE_ID\", \"amount\": \"99000\"}]
+}")
+check "over-allocating an invoice is refused" 'outstanding' "$OVER"
+
+check "receipts appear in the list" 'UTR-4471' "$(api GET /receipts)"
+echo
+
 # --- the trial balance -------------------------------------------------------
 # PRD §5.1 makes this the exit criterion for R1: a CA audits a month and the
 # trial balance ties. Every constraint in the ledger exists so that it does, and
@@ -410,6 +445,7 @@ TB=$(api GET "/reports/trial-balance?to=2026-03-31")
 check "the report runs"                  '"title":"Trial balance"' "$TB"
 check "it carries input credit as an asset"  'CGST Input Credit'   "$TB"
 check "and output tax as a liability"        'CGST Payable'        "$TB"
+check "and the cash that has actually arrived" 'Cash in Hand'      "$TB"
 check "debits equal credits"             '"balanced":true'         "$TB"
 check "and the difference is exactly nil" '"difference":"0.0000"'  "$TB"
 check "with no warnings"                 '"warnings":[]'           "$TB"

@@ -7,13 +7,13 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-26 (session 9)
+**Last updated:** 2026-08-26 (session 10)
 
 | | |
 |---|---|
 | Release target | **R1 — Books that balance** |
 | R1 exit criterion | *A CA can audit a month of entries and the trial balance ties* |
-| Status against it | **Close.** Both sides of the business post and the trial balance ties across them — sales, purchases, input credit and reverse charge. Payments are the remaining gap: invoices are raised and never settled, so a month can be audited but not aged. |
+| Status against it | **Met, for the ledger.** A month of sales, purchases and receipts posts, settles, and the trial balance ties across all of it. What a CA still lacks is the *readable* form — a P&L and a balance sheet — not the underlying correctness. |
 
 ---
 
@@ -25,11 +25,12 @@ double-entry ledger — entirely through the browser. Everything that makes that
 ledger trustworthy is enforced by the database rather than by application code,
 and each of those guarantees has a test that tries to break it.
 
-Both sides of the business now post — a sale, a supplier bill, its input credit,
-and reverse charge — and the trial balance ties across all of them.
+A full cycle now works: raise an invoice, record the supplier bill behind it,
+receive the money, watch the receivable fall and the cash rise — with the trial
+balance tying at every step.
 
-What is missing from R1 is money *moving*: nothing settles an invoice, so
-receivables cannot be aged and the cash position is not yet real.
+What R1 still lacks is the readable form of all this. The ledger is right; the
+P&L and balance sheet that a CA actually reads do not exist yet.
 
 ---
 
@@ -41,9 +42,9 @@ Every number here is produced by a command, not by counting by hand.
 |---|---|---|
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
-| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 88 modules |
-| Unit + integration | `npm test` | 75 passing |
-| HTTP, against a running API | `npm run smoke` | 70 passing |
+| Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 92 modules |
+| Unit + integration | `npm test` | 83 passing |
+| HTTP, against a running API | `npm run smoke` | 79 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -145,12 +146,12 @@ guards the gap.
 
 In the order that unblocks the most:
 
-1. **Payments and receipts.** Invoices are raised and never settled, so
-   receivables cannot be aged and the cash position is not real. This is now the
-   largest single gap in R1.
-2. **P&L and balance sheet.** The trial balance proves the ledger ties; these
+1. **P&L and balance sheet.** The trial balance proves the ledger ties; these
    are what a CA actually reads. The account groups already carry their
    Schedule III heads, so the grouping work is done.
+2. **Receivables ageing.** The buckets are one query away — `outstanding` and
+   `overdueDays` are already computed per document — and it is the report a
+   business actually acts on.
 3. **Invoice and bill detail, and PDF.** You can post a document and cannot open
    it.
 4. **Settings.** A GSTIN can only be added during onboarding; nothing can be

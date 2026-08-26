@@ -6,6 +6,7 @@ import { register as invoices } from '../features/invoices/index.tsx';
 import { register as onboarding } from '../features/onboarding/index.tsx';
 import { register as parties } from '../features/parties/index.tsx';
 import { register as purchases } from '../features/purchases/index.tsx';
+import { register as receipts } from '../features/receipts/index.tsx';
 import { register as reports } from '../features/reports/index.tsx';
 
 /**
@@ -29,5 +30,6 @@ export const features: readonly FeatureRegistration[] = [
   invoices,
   parties,
   purchases,
+  receipts,
   reports,
 ];

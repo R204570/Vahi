@@ -743,6 +743,8 @@ model Voucher {
   series          NumberingSeries? @relation(fields: [seriesId], references: [id])
   lines           VoucherLine[]
   journalLines    JournalLine[]
+  settlements     Allocation[]     @relation("Settlements")
+  settledBy       Allocation[]     @relation("Settled")
 
   @@id([id, voucherDate])
   @@index([companyId, kind, voucherDate(sort: Desc)])
@@ -868,6 +870,32 @@ model NumberAllocation {
 
   @@unique([seriesId, number])
   @@map("number_allocations")
+  @@schema("ledger")
+}
+
+/// Which receipt settles which invoice.
+///
+/// An allocation is *not* a posting. The receipt's journal is complete on its
+/// own; this records only what it clears, so re-applying a receipt is a change
+/// of attribution rather than a ledger correction.
+model Allocation {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  settlementId   String   @map("settlement_id") @db.Uuid
+  settlementDate DateTime @map("settlement_date") @db.Date
+  settledId      String   @map("settled_id") @db.Uuid
+  settledDate    DateTime @map("settled_date") @db.Date
+  amount         Decimal  @db.Decimal(18, 4)
+  allocatedAt    DateTime @default(now()) @map("allocated_at") @db.Timestamptz(6)
+  allocatedBy    String   @map("allocated_by") @db.Uuid
+
+  settlement Voucher @relation("Settlements", fields: [settlementId, settlementDate], references: [id, voucherDate])
+  settled    Voucher @relation("Settled", fields: [settledId, settledDate], references: [id, voucherDate])
+
+  @@unique([settlementId, settledId])
+  @@index([companyId, settledId])
+  @@index([companyId, settlementId])
+  @@map("allocations")
   @@schema("ledger")
 }
 

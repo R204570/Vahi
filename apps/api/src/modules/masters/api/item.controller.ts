@@ -195,3 +195,53 @@ export class HsnController {
     });
   }
 }
+
+/**
+ * The chart of accounts.
+ *
+ * Read-only for now: accounts are seeded on provisioning and created as a
+ * side-effect of adding a party. A screen for editing them belongs with
+ * Settings, which does not exist yet — and offering a half-built editor for the
+ * structure every posting depends on would be worse than offering none.
+ */
+@Controller('api/v1/accounts')
+export class AccountController {
+  constructor(private readonly db: TenantDb) {}
+
+  @Get()
+  @RequirePermission('account:read')
+  async list(@Query() query: Record<string, string>) {
+    const principal = this.principal();
+
+    // `?kind=cash,bank` — the receipt screen wants somewhere money can land,
+    // not the whole chart.
+    const kinds = query.kind?.split(',').map((k) => k.trim()).filter(Boolean);
+
+    return this.db.withCompany(principal, async (tx) => {
+      const rows = await tx.ledgerAccount.findMany({
+        where: {
+          archivedAt: null,
+          ...(kinds?.length ? { accountKind: { in: kinds } } : {}),
+        },
+        orderBy: { code: 'asc' },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          accountKind: true,
+          isSystem: true,
+          group: { select: { name: true, nature: true, schedule3Head: true } },
+        },
+      });
+
+      return { items: rows };
+    });
+  }
+
+  private principal() {
+    const principal = currentPrincipal();
+    if (!principal) throw new UnauthenticatedError();
+    if (!principal.companyId) throw new NotFoundError('No company is selected');
+    return principal;
+  }
+}

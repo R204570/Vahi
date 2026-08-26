@@ -1,0 +1,118 @@
+.layout { display: grid; grid-template-columns: 1fr 300px; gap: var(--section-gap); align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+
+.main { display: grid; gap: var(--section-gap); min-width: 0; }
+.header { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--field-gap); }
+
+.toolbarLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+}
+
+.docs { width: 100%; border-collapse: collapse; font-size: var(--text-table); }
+.docs thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.docs tbody td {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.docs tbody tr:last-child td { border-bottom: none; }
+
+.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.overdue { font-family: var(--font-mono); font-size: var(--text-10-5); color: var(--neg); }
+
+.apply {
+  width: 12ch;
+  height: var(--control-h-sm);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-12);
+  color: var(--ink);
+  text-align: right;
+  outline: none;
+}
+.apply:focus { border-color: var(--rule-focus); }
+
+.settled { padding: var(--space-12) var(--space-8); text-align: center; }
+.settled p { font-size: var(--text-13); color: var(--ink-2); margin: 0; }
+.settledHint { margin-top: var(--space-4); font-size: var(--text-12); color: var(--ink-3); }
+
+/* ---- summary -------------------------------------------------------------- */
+.side { display: grid; gap: var(--space-7); position: sticky; top: calc(52px + var(--space-7)); }
+@media (max-width: 1100px) { .side { position: static; } }
+
+.summary { display: grid; gap: var(--space-5); }
+
+.summaryTitle {
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  color: var(--ink-3);
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-6);
+  font-size: var(--text-12);
+  color: var(--ink-2);
+}
+
+/* Money on account is a real, meaningful balance — not an error — so it reads
+   as a figure rather than as a warning, until it goes negative. */
+.onAccount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: var(--border-hairline) solid var(--rule);
+}
+.onAccount > span {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+}
+.onAccount[data-negative] > span { color: var(--neg); }
+
+.note {
+  font-size: var(--text-11);
+  color: var(--ink-3);
+  line-height: var(--leading-relaxed);
+  padding-top: var(--space-4);
+  border-top: var(--border-hairline) solid var(--rule);
+}
+
+.problems h3, .serverError h3 {
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-4);
+}
+.problems ul { margin: 0; padding-left: var(--space-7); display: grid; gap: var(--space-3); }
+.problems li { font-size: var(--text-12); color: var(--ink-2); line-height: var(--leading-snug); }
+
+.serverError { background: var(--neg-soft); }
+.serverError h3 { color: var(--neg); }
+.serverError p { font-size: var(--text-12); color: var(--ink-2); line-height: var(--leading-snug); margin: 0; }
