@@ -1,0 +1,68 @@
+/* ===========================================================================
+   Density (TR-3.4.6)
+
+   "Changing density from dense to comfortable MUST alter row height, cell
+   padding and control heights across the entire app through tokens alone, with
+   no component changes."
+
+   That requirement is met by having every component read these four tokens and
+   never hard-code a height. An accountant reconciling four hundred lines wants
+   dense; someone reviewing one invoice on a laptop wants comfortable. Both are
+   the same components.
+   =========================================================================== */
+
+:root,
+[data-density='dense'] {
+  --row-h: 36px;
+  --pad-cell: 10px;
+  --control-h: 30px;
+  --control-pad-x: 10px;
+  --section-gap: var(--space-7);
+  --field-gap: var(--space-4);
+  --text-body: var(--text-12-5);
+  --text-table: var(--text-12);
+}
+
+[data-density='comfortable'] {
+  --row-h: 44px;
+  --pad-cell: 14px;
+  --control-h: 36px;
+  --control-pad-x: 14px;
+  --section-gap: var(--space-10);
+  --field-gap: var(--space-6);
+  --text-body: var(--text-13);
+  --text-table: var(--text-13);
+}
+
+[data-density='spacious'] {
+  --row-h: 52px;
+  --pad-cell: 18px;
+  --control-h: 42px;
+  --control-pad-x: 18px;
+  --section-gap: var(--space-12);
+  --field-gap: var(--space-8);
+  --text-body: var(--text-14);
+  --text-table: var(--text-14);
+}
+
+/* ---------------------------------------------------------------------------
+   Touch targets. A 30px control is fine with a mouse and not fine with a
+   thumb, so coarse pointers get the comfortable scale regardless of the
+   preference — WCAG 2.5.8 asks for 24px minimum and 44px is the humane answer.
+   --------------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  :root {
+    --row-h: 44px;
+    --control-h: 44px;
+    --pad-cell: 14px;
+  }
+}
+
+/* Respect a user who has asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}

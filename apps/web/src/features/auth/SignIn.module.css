@@ -1,0 +1,127 @@
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+/* The pitch panel is decorative and hidden on small screens: on a phone the
+   only thing that matters is the form. */
+@media (max-width: 860px) {
+  .split { grid-template-columns: 1fr; }
+  .pitch { display: none; }
+}
+
+.pitch {
+  background: var(--rail);
+  color: var(--rail-ink);
+  padding: var(--space-14) var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+
+.mark {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-32);
+  letter-spacing: var(--tracking-tighter);
+  line-height: var(--leading-tight);
+}
+
+.dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--pos);
+}
+
+.line {
+  font-family: var(--font-serif);
+  font-size: var(--text-44);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+  max-width: 12ch;
+}
+.line em { font-style: italic; color: var(--rail-ink); }
+
+.points { display: grid; gap: var(--space-9); margin: 0; max-width: 46ch; }
+.points dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--rail-ink);
+  margin-bottom: var(--space-3);
+}
+.points dd {
+  margin: 0;
+  font-size: var(--text-12-5);
+  line-height: var(--leading-relaxed);
+  color: var(--rail-ink-2);
+}
+
+.foot {
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--rail-ink-2);
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12);
+  background: var(--bg);
+}
+
+.form { width: 100%; max-width: 360px; }
+
+.fields { display: grid; gap: var(--field-gap); }
+
+.head { margin-bottom: var(--space-4); }
+.head h1 {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-32);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  margin-bottom: var(--space-4);
+}
+.head p { color: var(--ink-3); font-size: var(--text-12-5); }
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-12);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.checkbox input { accent-color: var(--action); }
+
+.error {
+  font-size: var(--text-12);
+  color: var(--neg);
+  background: var(--neg-soft);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  line-height: var(--leading-snug);
+}
+
+.swap {
+  margin-top: var(--space-8);
+  font-size: var(--text-12);
+  color: var(--ink-3);
+  text-align: center;
+}
+.swap button {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}

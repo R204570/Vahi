@@ -1,0 +1,23 @@
+import type { FeatureRegistration } from './registry.ts';
+import { register as auth } from '../features/auth/index.tsx';
+import { register as dashboard } from '../features/dashboard/index.tsx';
+import { register as invoices } from '../features/invoices/index.tsx';
+import { register as parties } from '../features/parties/index.tsx';
+
+/**
+ * The only place features are wired (TR-3.3.3, Architecture §8.6).
+ *
+ * Deleting a line here removes that feature entirely — its routes stop
+ * existing, its navigation entry disappears, its dashboard widget leaves, its
+ * command-palette entries unbind and its skin unregisters. Nothing else in the
+ * application mentions any of them by name.
+ *
+ * That is the frontend counterpart of TR-3.1.5 on the server, and it is what
+ * makes "disable a module and the app still boots" testable rather than hoped.
+ */
+export const features: readonly FeatureRegistration[] = [
+  auth,
+  dashboard,
+  invoices,
+  parties,
+];

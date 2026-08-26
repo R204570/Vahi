@@ -1,0 +1,73 @@
+/* Wide tables scroll inside their own container so the page body never scrolls
+   sideways — a horizontally scrolling page loses the navigation rail. */
+.scroll { width: 100%; overflow-x: auto; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-table);
+}
+
+.table thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: var(--ink-3);
+  padding: var(--space-4) var(--pad-cell);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  font-weight: var(--weight-medium);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-base);
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 0 var(--pad-cell);
+  height: var(--row-h);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr[data-clickable]:hover td { background: var(--surface-2); cursor: pointer; }
+.table tbody tr[data-clickable]:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: calc(var(--space-1) * -1);
+}
+
+[data-align='right'] { text-align: right; }
+[data-align='left'] { text-align: left; }
+
+.table [data-numeric] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.shimmer {
+  display: block;
+  height: var(--space-5);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    var(--rule) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; background: var(--surface-2); }
+}

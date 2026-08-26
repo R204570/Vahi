@@ -1,0 +1,51 @@
+import type { FeatureRegistration } from '../../app/registry.ts';
+import { Icons } from '../../ui/primitives/Icon.tsx';
+import { InvoiceList } from './InvoiceList.tsx';
+import { invoicesSkin } from './skin/invoices.skin.ts';
+
+/**
+ * The invoices feature, and everything it contributes.
+ *
+ * Delete the import of this file from `features.ts` and the feature is gone —
+ * route, navigation entry, command-palette entry and skin (TR-3.3.3). Nothing
+ * in the shell mentions invoices, so nothing in the shell needs changing.
+ */
+export const register: FeatureRegistration = (r) => {
+  r.routes({
+    path: '/invoices',
+    page: 'invoices',
+    component: InvoiceList,
+    permission: 'invoice:read',
+  });
+
+  r.nav({
+    id: 'invoices',
+    section: 'Billing',
+    label: 'Invoices',
+    to: '/invoices',
+    icon: <Icons.invoice size={14} />,
+    kbd: 'G I',
+    permission: 'invoice:read',
+    order: 10,
+  });
+
+  r.commands(
+    {
+      id: 'invoices.open',
+      label: 'Go to invoices',
+      kbd: 'G I',
+      permission: 'invoice:read',
+      run: (navigate) => navigate('/invoices'),
+    },
+    {
+      id: 'invoices.new',
+      label: 'New invoice',
+      hint: 'Raise a tax invoice',
+      kbd: 'N',
+      permission: 'invoice:create',
+      run: (navigate) => navigate('/invoices/new'),
+    },
+  );
+
+  r.skin(invoicesSkin);
+};

@@ -1,0 +1,7 @@
+{
+  "name": "eslint-plugin-vahi",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "type": "commonjs"
+}

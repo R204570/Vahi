@@ -1,0 +1,64 @@
+/* Money, Quantity, Percent. Every value is a token. */
+
+.money {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  white-space: nowrap;
+}
+
+.money[data-tone='pos'] { color: var(--pos); }
+.money[data-tone='neg'] { color: var(--neg); }
+
+.inline {
+  font-size: inherit;
+}
+
+/* The headline treatment: serif italic, the way the prototype states a figure.
+   Large enough that the currency mark has to shrink to stay out of the way. */
+.display {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-34);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.mark {
+  font-family: var(--font-mono);
+  font-style: normal;
+  color: var(--ink-3);
+  margin-right: var(--space-1);
+}
+
+.inline .mark {
+  font-size: 0.85em;
+}
+
+/* Raised, so the mark sits with the top of the digits rather than the baseline. */
+.display .mark {
+  font-size: var(--text-12);
+  vertical-align: var(--space-6);
+  letter-spacing: var(--tracking-normal);
+  margin-right: var(--space-2);
+}
+
+.quantity {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.uom {
+  color: var(--ink-3);
+  font-size: var(--text-10);
+  margin-left: var(--space-2);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+
+.percent {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}

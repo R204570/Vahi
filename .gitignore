@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vahi/
+storage/
+apps/api/generated/
+apps/web/dist/
+.DS_Store
+*.log
+
+# Vite build output
+apps/web/dist/

@@ -1,0 +1,150 @@
+/* ===========================================================================
+   Layer 2 — semantic tokens (TR-3.4, layer 2 of 4)
+
+   Named for the *role* a value plays, never for the value itself. Components
+   reference these; they never reach past this layer into a primitive.
+
+   This indirection is what makes dark mode a redefinition of one block rather
+   than an audit of every component, and what makes per-tenant branding a
+   runtime override (TR-3.4.8) rather than a rebuild.
+   =========================================================================== */
+
+:root {
+  /* --- Surfaces ----------------------------------------------------------- */
+  --bg: var(--graphite-025);
+  --surface: var(--graphite-000);
+  --surface-2: var(--graphite-050);
+  --surface-raised: var(--graphite-000);
+  --surface-sunken: var(--graphite-050);
+
+  /* --- Ink: four weights, which is enough for any density of table --------
+     ink   — primary reading text and figures
+     ink-2 — supporting text
+     ink-3 — labels, units, metadata
+     ink-4 — disabled, and the second series in a chart */
+  --ink: var(--graphite-975);
+  --ink-2: var(--graphite-600);
+  --ink-3: var(--graphite-400);
+  --ink-4: var(--graphite-300);
+  --ink-inverse: var(--graphite-025);
+
+  /* --- Rules -------------------------------------------------------------- */
+  --rule: var(--graphite-100);
+  --rule-strong: var(--graphite-200);
+  --rule-focus: var(--graphite-975);
+
+  /* --- The navigation rail, which is dark in both themes ------------------ */
+  --rail: var(--graphite-975);
+  --rail-ink: var(--graphite-ink);
+  --rail-ink-2: var(--graphite-400);
+  --rail-rule: var(--graphite-850);
+  --rail-hover: rgba(255, 255, 255, 0.04);
+  --rail-active: rgba(255, 255, 255, 0.08);
+
+  /* --- Signal ------------------------------------------------------------
+     `pos` and `neg` rather than `green` and `red`: money received is positive
+     whatever colour we later decide that should be, and an Indian audience
+     reads red as auspicious in some contexts, so the naming stays semantic. */
+  --pos: var(--green-500);
+  --pos-soft: var(--green-tint);
+  --neg: var(--red-500);
+  --neg-soft: var(--red-tint);
+  --warn: var(--amber-500);
+  --warn-soft: var(--amber-tint);
+  --accent: var(--blue-500);
+  --accent-soft: var(--blue-tint);
+
+  /* --- Interaction -------------------------------------------------------- */
+  --action: var(--ink);
+  --action-ink: var(--bg);
+  --action-hover: var(--graphite-800);
+  --focus-ring: var(--accent);
+
+  --shadow-1: 0 1px 0 rgba(10, 10, 10, 0.04);
+  --shadow-2: 0 1px 2px rgba(10, 10, 10, 0.06), 0 4px 14px -8px rgba(10, 10, 10, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+   Dark. Only the tokens change; not one component knows this file exists.
+   --------------------------------------------------------------------------- */
+[data-theme='dark'] {
+  --bg: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --surface-2: var(--graphite-925);
+  --surface-raised: var(--graphite-925);
+  --surface-sunken: var(--graphite-950);
+
+  --ink: var(--graphite-ink);
+  --ink-2: var(--graphite-300);
+  --ink-3: var(--graphite-400);
+  --ink-4: var(--graphite-500);
+  --ink-inverse: var(--graphite-975);
+
+  --rule: var(--graphite-800);
+  --rule-strong: var(--graphite-700);
+  --rule-focus: var(--graphite-ink);
+
+  --rail: var(--graphite-990);
+  --rail-ink: var(--graphite-ink);
+  --rail-ink-2: var(--graphite-500);
+  --rail-rule: var(--graphite-880);
+
+  /* Lifted, because a mid-lightness hue on a dark ground reads as muddy. */
+  --pos: var(--green-600);
+  --pos-soft: var(--green-shade);
+  --neg: var(--red-600);
+  --neg-soft: var(--red-shade);
+  --warn: var(--amber-600);
+  --warn-soft: var(--amber-shade);
+  --accent: var(--blue-600);
+  --accent-soft: var(--blue-shade);
+
+  --action: var(--graphite-ink);
+  --action-ink: var(--graphite-950);
+  --action-hover: var(--graphite-300);
+
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 14px -8px rgba(0, 0, 0, 0.6);
+}
+
+/* Follow the operating system until the user states a preference. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: var(--graphite-950);
+    --surface: var(--graphite-900);
+    --surface-2: var(--graphite-925);
+    --surface-raised: var(--graphite-925);
+    --surface-sunken: var(--graphite-950);
+
+    --ink: var(--graphite-ink);
+    --ink-2: var(--graphite-300);
+    --ink-3: var(--graphite-400);
+    --ink-4: var(--graphite-500);
+    --ink-inverse: var(--graphite-975);
+
+    --rule: var(--graphite-800);
+    --rule-strong: var(--graphite-700);
+    --rule-focus: var(--graphite-ink);
+
+    --rail: var(--graphite-990);
+    --rail-ink: var(--graphite-ink);
+    --rail-ink-2: var(--graphite-500);
+    --rail-rule: var(--graphite-880);
+
+    --pos: var(--green-600);
+    --pos-soft: var(--green-shade);
+    --neg: var(--red-600);
+    --neg-soft: var(--red-shade);
+    --warn: var(--amber-600);
+    --warn-soft: var(--amber-shade);
+    --accent: var(--blue-600);
+    --accent-soft: var(--blue-shade);
+
+    --action: var(--graphite-ink);
+    --action-ink: var(--graphite-950);
+    --action-hover: var(--graphite-300);
+
+    --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 14px -8px rgba(0, 0, 0, 0.6);
+  }
+}

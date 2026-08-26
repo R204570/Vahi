@@ -1,0 +1,153 @@
+/* ===========================================================================
+   Layer 1 — primitive tokens (TR-3.4, layer 1 of 4)
+
+   Raw values. Nothing outside this file may contain a hex code, an oklch(), a
+   pixel radius or a shadow — the `no-raw-design-values` lint rule enforces it.
+
+   Primitives are named for what they *are*, never for what they are used for.
+   `--graphite-900` belongs here; `--surface` does not, because the day a card
+   stops being graphite the name becomes a lie. Semantic names live in layer 2.
+
+   Edited by the design system owner, rarely.
+   =========================================================================== */
+
+:root {
+  /* --- Graphite: the neutral ramp the whole product is built from --------- */
+  --graphite-000: #ffffff;
+  --graphite-025: #fafaf7;
+  --graphite-050: #f4f3ee;
+  --graphite-100: #e7e5dd;
+  --graphite-200: #d5d3c8;
+  --graphite-300: #b8b7b0;
+  --graphite-400: #8a8a85;
+  --graphite-500: #6a6a64;
+  --graphite-600: #525252;
+  --graphite-700: #3a3a35;
+  --graphite-800: #2a2a26;
+  --graphite-850: #1f1f1d;
+  --graphite-880: #1a1a18;
+  --graphite-900: #161614;
+  --graphite-925: #1d1c1a;
+  --graphite-950: #0d0d0c;
+  --graphite-975: #0a0a0a;
+  --graphite-990: #050505;
+  --graphite-ink: #f5f4ef;
+
+  /* --- Signal colours ----------------------------------------------------
+     oklch, so lightness is perceptually even across hues: green and red at the
+     same L actually look equally heavy, which matters when they sit in
+     adjacent table cells and one must not shout louder than the other. */
+  --green-500: oklch(0.55 0.12 145);
+  --green-600: oklch(0.7 0.14 145);
+  --green-tint: oklch(0.95 0.04 145);
+  --green-shade: oklch(0.22 0.05 145);
+
+  --red-500: oklch(0.55 0.18 25);
+  --red-600: oklch(0.68 0.18 25);
+  --red-tint: oklch(0.96 0.03 25);
+  --red-shade: oklch(0.22 0.05 25);
+
+  --amber-500: oklch(0.68 0.13 75);
+  --amber-600: oklch(0.78 0.13 75);
+  --amber-tint: oklch(0.96 0.04 75);
+  --amber-shade: oklch(0.22 0.05 75);
+
+  --blue-500: oklch(0.55 0.13 250);
+  --blue-600: oklch(0.7 0.13 250);
+  --blue-tint: oklch(0.95 0.03 250);
+  --blue-shade: oklch(0.22 0.05 250);
+
+  /* --- Type ---------------------------------------------------------------
+     Geist and Geist Mono are self-hosted (SEC-3.2 forbids CDN scripts; the
+     stylesheet link for Instrument Serif is the one exception, and the stacks
+     below all degrade to a system face if it never arrives). */
+  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', 'Times New Roman', serif;
+
+  --text-9: 9px;
+  --text-9-5: 9.5px;
+  --text-10: 10px;
+  --text-10-5: 10.5px;
+  --text-11: 11px;
+  --text-12: 12px;
+  --text-12-5: 12.5px;
+  --text-13: 13px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-20: 20px;
+  --text-26: 26px;
+  --text-32: 32px;
+  --text-34: 34px;
+  --text-44: 44px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --leading-tight: 1;
+  --leading-snug: 1.15;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+
+  --tracking-tighter: -0.02em;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.08em;
+  --tracking-wider: 0.12em;
+  --tracking-widest: 0.16em;
+
+  /* --- Space: a 2px base, because this is a dense product ----------------- */
+  --space-0: 0;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 18px;
+  --space-10: 22px;
+  --space-11: 26px;
+  --space-12: 32px;
+  --space-14: 44px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* --- Radius ------------------------------------------------------------- */
+  --radius-none: 0;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  /* --- Elevation ----------------------------------------------------------
+     Barely-there. This is a document product: a card is separated by a hairline
+     rule, not by floating off the page. */
+  --shadow-0: none;
+  --shadow-1: 0 1px 0 rgba(10, 10, 10, 0.04);
+  --shadow-2: 0 1px 2px rgba(10, 10, 10, 0.06), 0 4px 14px -8px rgba(10, 10, 10, 0.12);
+  --shadow-3: 0 2px 4px rgba(10, 10, 10, 0.08), 0 12px 32px -12px rgba(10, 10, 10, 0.18);
+
+  --border-hairline: 1px;
+  --border-thick: 2px;
+
+  /* --- Motion -------------------------------------------------------------
+     Short. A ledger should feel like paper that responds, not like an app
+     performing for you. */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --z-base: 0;
+  --z-sticky: 5;
+  --z-dropdown: 40;
+  --z-overlay: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+}

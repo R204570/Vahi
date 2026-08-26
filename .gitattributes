@@ -1,0 +1,17 @@
+# Normalise line endings so a checkout on Windows and one on Linux produce the
+# same blobs. Without this, every file committed from here shows as wholly
+# rewritten the first time someone touches it on another platform.
+* text=auto eol=lf
+
+# Shell scripts must keep LF even on Windows: bash will not run a script with
+# CRLF line endings — it reports "bad interpreter: no such file or directory".
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
