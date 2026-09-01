@@ -1,3 +1,4 @@
+import { Money } from '@vahi/contracts';
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
@@ -66,7 +67,7 @@ export class PaymentController {
       return {
         items: rows.map((v) => {
           const total = v.grandTotal.toString();
-          const applied = v.settlements.reduce((sum, a) => sum + Number(a.amount), 0);
+          const applied = Money.sum(v.settlements.map((a) => Money.of(a.amount.toString())));
           return {
             id: v.id,
             number: v.number,
@@ -76,7 +77,7 @@ export class PaymentController {
             reference: v.reference,
             amount: total,
             // Money on account: received, not yet attributed to an invoice.
-            unapplied: (Number(total) - applied).toFixed(4),
+            unapplied: Money.of(total).minus(applied).toString(),
             party: v.party,
           };
         }),

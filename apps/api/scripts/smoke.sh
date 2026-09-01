@@ -421,6 +421,41 @@ check "a reverse-charge bill posts" '"status":"posted"' "$RCM"
 check "it appears in the list"      'NF/2025/8841'      "$(api GET /purchases)"
 echo
 
+# --- opening a bill ----------------------------------------------------------
+# A bill is read to answer different questions from an invoice: how much credit
+# it carried, what the supplier called it, and whether we have paid it.
+echo "Bill detail"
+BILL_ID=$(json "$BILL" 'd.id')
+BDETAIL=$(api GET "/purchases/$BILL_ID")
+check "the supplier's own number leads"  'NF/2025/8841'        "$BDETAIL"
+check "our internal number is there too" 'PB/25-26/'           "$BDETAIL"
+check "the ledger entries are carried"   '"journal"'           "$BDETAIL"
+check "including the input credit leg"   'Input Credit'        "$BDETAIL"
+check "nothing is paid against it yet"   '"allocations":[]'    "$BDETAIL"
+check "so the whole bill is outstanding" '37800'               "$(json "$BDETAIL" 'd.outstanding')"
+
+# --- paying a supplier -------------------------------------------------------
+# Regression, and a bad one: the no-tax valuation path summed a draft's debits,
+# so a payment — which supplies its bank leg as a credit — posted worth nil, and
+# every allocation against a bill was refused as over-applied. Supplier payments
+# did not work at all.
+echo "Paying a supplier"
+# The cash account is looked up here rather than reused: the receipts section
+# below runs after this one and defines its own.
+BANK_ID=$(json "$(api GET '/accounts?kind=cash')" 'd.items[0] && d.items[0].id')
+PAYMENT=$(api POST /receipts "{
+  \"kind\": \"payment\", \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-28\",
+  \"partyId\": \"$SUPPLIER_ID\", \"bankAccountId\": \"$BANK_ID\", \"amount\": \"20000\",
+  \"allocations\": [{\"voucherId\": \"$BILL_ID\", \"amount\": \"20000\"}]}")
+check "a payment to a supplier posts"    '"status":"posted"'   "$PAYMENT"
+check "on its own series, not the receipt one" 'PY/25-26/'     "$PAYMENT"
+check "and is worth the money that left" '20000'               "$(json "$PAYMENT" 'd.grandTotal')"
+
+BPAID=$(api GET "/purchases/$BILL_ID")
+check "the bill records the payment"     '"allocations":[{'    "$BPAID"
+check "and now owes the balance"         '17800'               "$(json "$BPAID" 'd.outstanding')"
+echo
+
 # --- opening a document ------------------------------------------------------
 # You could post an invoice and not open it. The detail payload carries what
 # Rule 46 requires on the face of the document, plus the two views only we see:

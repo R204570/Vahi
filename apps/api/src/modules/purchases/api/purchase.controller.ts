@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
-import { pageQuerySchema, voucherStatusSchema } from '@vahi/contracts';
+import { Money, pageQuerySchema, voucherStatusSchema } from '@vahi/contracts';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
@@ -129,6 +129,7 @@ export class PurchaseController {
           subtotal: true,
           discountTotal: true,
           taxTotal: true,
+          cessTotal: true,
           roundOff: true,
           grandTotal: true,
           party: { select: { id: true, name: true, gstin: true } },
@@ -140,6 +141,7 @@ export class PurchaseController {
               hsnCode: true,
               quantity: true,
               rate: true,
+              discountAmount: true,
               taxableValue: true,
               gstRate: true,
               taxes: { select: { component: true, rate: true, amount: true } },
@@ -151,8 +153,65 @@ export class PurchaseController {
 
     if (!bill) throw new NotFoundError('That bill');
 
+    /**
+     * The same two views the invoice document carries, for the same reason: a
+     * bill is read to answer "which accounts did this touch" and "have we paid
+     * it". On a purchase the first question has a second half — how much input
+     * credit it carried — and that is only legible from the journal, because
+     * the credit is an account balance rather than a field on the document.
+     */
+    const [journal, allocations] = await this.db.withCompany(principal, async (tx) =>
+      Promise.all([
+        tx.journalLine.findMany({
+          where: { voucherId: id },
+          orderBy: { lineNo: 'asc' },
+          select: {
+            lineNo: true,
+            debit: true,
+            credit: true,
+            narration: true,
+            account: { select: { code: true, name: true } },
+          },
+        }),
+        // Payments made against this bill — the mirror of a receipt settling
+        // an invoice, and the same allocation rows read from the other side.
+        tx.allocation.findMany({
+          where: { settledId: id },
+          orderBy: { allocatedAt: 'asc' },
+          select: {
+            amount: true,
+            allocatedAt: true,
+            settlement: { select: { id: true, number: true, voucherDate: true, kind: true } },
+          },
+        }),
+      ]),
+    );
+
+    const settled = Money.sum(allocations.map((a) => Money.of(a.amount.toString())));
+
     return {
       ...bill,
+      cessTotal: bill.cessTotal.toString(),
+      journal: journal.map((j) => ({
+        lineNo: j.lineNo,
+        code: j.account.code,
+        name: j.account.name,
+        debit: j.debit.toString(),
+        credit: j.credit.toString(),
+        narration: j.narration,
+      })),
+      allocations: allocations.map((a) => ({
+        amount: a.amount.toString(),
+        allocatedAt: a.allocatedAt.toISOString(),
+        settlement: {
+          id: a.settlement.id,
+          number: a.settlement.number,
+          kind: a.settlement.kind,
+          voucherDate: a.settlement.voucherDate.toISOString().slice(0, 10),
+        },
+      })),
+      settled: settled.toString(),
+      outstanding: Money.of(bill.grandTotal.toString()).minus(settled).toString(),
       voucherDate: bill.voucherDate.toISOString().slice(0, 10),
       dueDate: bill.dueDate?.toISOString().slice(0, 10) ?? null,
       subtotal: bill.subtotal.toString(),
@@ -164,6 +223,7 @@ export class PurchaseController {
         ...l,
         quantity: l.quantity.toString(),
         rate: l.rate.toString(),
+        discountAmount: l.discountAmount.toString(),
         taxableValue: l.taxableValue.toString(),
         gstRate: l.gstRate.toString(),
         taxes: l.taxes.map((t) => ({

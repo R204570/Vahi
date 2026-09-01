@@ -8,7 +8,7 @@ import { PostingEngine } from '../src/modules/ledger/application/posting-engine.
 import { ChartOfAccountsResolver } from '../src/modules/ledger/infrastructure/chart-of-accounts.resolver.js';
 import { NumberAllocator } from '../src/modules/ledger/infrastructure/number-allocator.js';
 import { salesInvoiceType } from '../src/modules/billing/domain/sales-invoice.type.js';
-import { receiptType } from '../src/modules/payments/domain/receipt.type.js';
+import { paymentType, receiptType } from '../src/modules/payments/domain/receipt.type.js';
 import { AllocationService } from '../src/modules/payments/application/allocation.service.js';
 import { CompanyProvisioner } from '../src/app/provisioning/company-provisioner.service.js';
 import { trialBalanceReport } from '../src/modules/reporting/domain/trial-balance.report.js';
@@ -52,6 +52,7 @@ let orgId = '';
 let companyId = '';
 let financialYearId = '';
 let customerId = '';
+let supplierId = '';
 let cashId = '';
 const actorId = '00000000-0000-4000-8000-000000000002';
 
@@ -67,6 +68,7 @@ async function scoped<T>(work: (tx: never) => Promise<T>): Promise<T> {
 beforeAll(async () => {
   registry.register(salesInvoiceType);
   registry.register(receiptType);
+  registry.register(paymentType);
 
   const org = await owner.organization.create({
     data: { legalName: `Alloc Org ${Date.now()}`, encryptionKeyId: 'local/test' },
@@ -123,6 +125,27 @@ beforeAll(async () => {
     });
     customerId = party.id;
 
+    const payables = await t.accountGroup.findFirstOrThrow({
+      where: { companyId, name: 'Trade Payables' },
+      select: { id: true },
+    });
+    const supplierAccount = await t.ledgerAccount.create({
+      data: { companyId, groupId: payables.id, code: 'C-0002', name: 'Meridian Yarns', accountKind: 'party' },
+      select: { id: true },
+    });
+    const supplier = await t.party.create({
+      data: {
+        companyId,
+        code: 'S-0001',
+        name: 'Meridian Yarns',
+        role: 'supplier',
+        stateCode: '27',
+        ledgerAccountId: supplierAccount.id,
+      },
+      select: { id: true },
+    });
+    supplierId = supplier.id;
+
     const cash = await t.ledgerAccount.findFirstOrThrow({
       where: { companyId, code: '1000' },
       select: { id: true },
@@ -176,6 +199,52 @@ describe('a receipt', () => {
     // GST is charged on supply, not on payment. A tax leg here would
     // double-count against the invoice that already carried it.
     expect(lines.map((l) => l.account.code)).not.toContain('2210');
+  });
+});
+
+/**
+ * A payment supplies its bank leg as a *credit* — money leaving — where a
+ * receipt supplies a debit. That asymmetry is the whole of the bug below.
+ */
+const payment = (amount: string): VoucherDraft => ({
+  kind: 'payment',
+  companyId,
+  financialYearId,
+  voucherDate: '2025-07-02',
+  partyId: supplierId,
+  lines: [],
+  postings: [{ accountId: cashId, credit: amount }],
+});
+
+describe('a payment', () => {
+  /**
+   * Regression. The no-tax valuation path summed the draft's *debits* to find
+   * what a settlement was worth. A receipt supplies its bank leg as a debit, so
+   * receipts were valued correctly and this went unnoticed; a payment supplies
+   * a credit, so every supplier payment posted with a grand total of nil — and
+   * any allocation against a bill was then refused as applying more than the
+   * payment was worth. Supplier payments were, in effect, entirely unusable.
+   */
+  it('is worth the money that left, not nil', async () => {
+    const posted = await scoped((tx) => engine.post(tx, { draft: payment('7500'), actorId }));
+    expect(Money.of(posted.grandTotal).toString()).toBe(Money.of('7500').toString());
+  });
+
+  it('credits the bank and debits the supplier — the mirror of a receipt', async () => {
+    const posted = await scoped((tx) => engine.post(tx, { draft: payment('4200'), actorId }));
+
+    const lines = await scoped(async (tx) =>
+      (tx as unknown as PrismaClient).journalLine.findMany({
+        where: { voucherId: posted.id },
+        select: { debit: true, credit: true, account: { select: { code: true } } },
+      }),
+    );
+
+    expect(lines).toHaveLength(2);
+    const bank = lines.find((l) => l.account.code === '1000');
+    const party = lines.find((l) => l.account.code === 'C-0002');
+    expect(Money.of(bank!.credit.toString()).toString()).toBe(Money.of('4200').toString());
+    expect(Money.of(party!.debit.toString()).toString()).toBe(Money.of('4200').toString());
   });
 });
 

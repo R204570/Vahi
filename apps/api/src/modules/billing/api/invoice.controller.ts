@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
-import { pageQuerySchema, voucherKindSchema, voucherStatusSchema } from '@vahi/contracts';
+import { Money, pageQuerySchema, voucherKindSchema, voucherStatusSchema } from '@vahi/contracts';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
@@ -207,7 +207,7 @@ export class InvoiceController {
       ]);
     });
 
-    const settled = allocations.reduce((sum, a) => sum + Number(a.amount), 0);
+    const settled = Money.sum(allocations.map((a) => Money.of(a.amount.toString())));
 
     return {
       ...invoice,
@@ -245,8 +245,8 @@ export class InvoiceController {
           voucherDate: a.settlement.voucherDate.toISOString().slice(0, 10),
         },
       })),
-      settled: settled.toFixed(4),
-      outstanding: (Number(invoice.grandTotal) - settled).toFixed(4),
+      settled: settled.toString(),
+      outstanding: Money.of(invoice.grandTotal.toString()).minus(settled).toString(),
       lines: invoice.lines.map((l) => ({
         ...l,
         quantity: l.quantity.toString(),

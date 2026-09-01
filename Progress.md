@@ -7,7 +7,7 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-27 (session 13)
+**Last updated:** 2026-09-01 (session 14)
 
 | | |
 |---|---|
@@ -44,8 +44,8 @@ Every number here is produced by a command, not by counting by hand.
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
 | Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 110 modules |
-| Unit + integration | `npm test` | 112 passing |
-| HTTP, against a running API | `npm run smoke` | 110 passing |
+| Unit + integration | `npm test` | 114 passing |
+| HTTP, against a running API | `npm run smoke` | 121 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -69,7 +69,7 @@ usable but incomplete, with the gap named. **Not started** is honest.
 | F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation. Missing: the ⌘K palette is a button that does nothing. |
 | F5 | Dashboard and insights | **Partial** | Layout and widget registry work; the figures are computed from live invoices. Missing: real KPI queries, the compliance calendar, insight cards. |
 | F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list, and a document view carrying everything Rule 46 requires — supplier GSTIN, HSN per line, place of supply, amount in words — that prints correctly. Missing: server-rendered PDF for emailing, amendment, draft editing. |
-| F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Missing: 2B reconciliation, expense-ledger mode in the UI. |
+| F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Bills open to a document view of their own — leading with the input credit, and with the supplier's own number as the primary identity, because that is what GSTR-2B matches on. Missing: 2B reconciliation, expense-ledger mode in the UI. |
 | F8 | Parties | **Built** | Create, list, search, ledger-backed statement. Every party is a ledger account, so the statement is one query rather than a subsystem to reconcile. |
 | F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
 | F10 | Banking and reconciliation | **Not started** | — |
@@ -150,18 +150,19 @@ In the order that unblocks the most:
 R1's exit criterion is met. What remains is the work that makes it usable day to
 day, in the order that unblocks the most:
 
-1. **Purchase bill detail.** Invoices open; bills do not. The same shape, and
-   the endpoint already returns most of it.
-2. **Supplier payments have no screen.** The voucher type, the API and the
-   allocation logic all handle them; only the receipt side has a UI.
-3. **A server-rendered PDF for emailing.** The document prints correctly from
+1. **Supplier payments have no screen.** The voucher type, the API and the
+   allocation logic all handle them — and now provably so, since the valuation
+   bug that made every payment post worth nil is fixed and covered. Only the
+   receipt side has a UI. The endpoint is `POST /receipts` with
+   `kind: "payment"`, which is worth renaming when the screen lands.
+2. **A server-rendered PDF for emailing.** The document prints correctly from
    the browser today, which is how many small businesses actually produce one.
    Attaching it to an email needs the render worker — headless Chromium in a
    network-denied sandbox (technical_req §2) — and that is its own piece.
-4. **Team and roles.** No invite, no role assignment, no removal — on either
+3. **Team and roles.** No invite, no role assignment, no removal — on either
    side. Every company is currently one user, and maker–checker (SEC-2.5)
    cannot be built until a second one can exist.
-5. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
+4. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
    and tie, which is the whole reason R1 came first.
 
 **AI HSN/SAC lookup (F19) is deliberately last** — it belongs to R5, and a

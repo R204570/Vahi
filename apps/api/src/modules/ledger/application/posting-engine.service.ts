@@ -274,13 +274,23 @@ export class PostingEngine implements LedgerPort {
        * the other, so halving reported it as worth half the money that arrived
        * — and every allocation against it was then refused as over-applied.
        *
-       * Summing one side is correct for both shapes.
+       * Summing one side is correct for both shapes — but it must be whichever
+       * side the caller actually supplied. A receipt supplies its bank leg as a
+       * debit (money in); a payment supplies the same leg as a credit (money
+       * out). Summing debits alone valued every supplier payment at nil, so no
+       * allocation against a bill could ever succeed.
        */
-      const total = Money.sum(
-        (draft.postings ?? [])
-          .filter((p) => p.debit && Number(p.debit) > 0)
-          .map((p) => Money.of(p.debit!)),
-      );
+      const sideTotal = (side: 'debit' | 'credit') =>
+        Money.sum(
+          (draft.postings ?? [])
+            .filter((posting) => posting[side] && !Money.of(posting[side]!).isZero())
+            .map((posting) => Money.of(posting[side]!)),
+        );
+
+      // Equal when the caller supplies a whole balanced journal, so either
+      // answers; one is nil when the draft is the single leg of a settlement.
+      const debits = sideTotal('debit');
+      const total = debits.isZero() ? sideTotal('credit') : debits;
       return {
         draft,
         accounts,

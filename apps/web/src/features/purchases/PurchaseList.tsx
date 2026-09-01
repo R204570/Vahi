@@ -45,7 +45,13 @@ export function PurchaseList() {
       key: 'reference',
       header: 'Supplier bill',
       width: '20ch',
-      render: (row) => <span data-numeric>{row.reference ?? '—'}</span>,
+      // Their number is the handle people reach for on a bill, so it is what
+      // opens it — the same role our own number plays on an invoice.
+      render: (row) => (
+        <Link to={`/app/purchases/${row.id}`} className="table-link">
+          <span data-numeric>{row.reference ?? '—'}</span>
+        </Link>
+      ),
     },
     {
       key: 'date',

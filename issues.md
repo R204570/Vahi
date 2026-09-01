@@ -10,8 +10,8 @@ like a control that is present.
 Legend — **P1** blocks a release · **P2** must land before real customer data ·
 **P3** correctness or hygiene · **P4** nice to have.
 
-Last reviewed: 2026-08-27 (session 13) · API: 42 routes · 112 tests · 110 HTTP checks ·
-11 invariant · 9 RLS. Web: 20 routes, builds, 0 raw-design-value violations.
+Last reviewed: 2026-09-01 (session 14) · API: 42 routes · 114 tests · 121 HTTP checks ·
+11 invariant · 9 RLS. Web: 21 routes, builds, 0 raw-design-value violations.
 
 ---
 
@@ -61,9 +61,8 @@ a reader would reasonably assume the control is active. It is not.
 | I1 | **P2** | **No outbox consumers.** `OutboxRelay.on()` is never called, so every event is written, drained and discarded. Nothing reacts to `VoucherPosted`. The relay works — proven by the event appearing in the same transaction — but the read side, notifications and e-invoicing all depend on handlers that do not exist yet. |
 | I2 | **P2** | **No OpenAPI document.** TR-5.2 requires OpenAPI 3.1 generated from the Zod schemas, never hand-written. `@nestjs/swagger` is installed and unused. |
 | I10 | **P3** | **Rate limits reset on restart and do not span instances.** The limiter counts through `CachePort`, which is the in-process driver — so a deploy clears every counter, and two API instances would each allow the full limit. Correct for one node, wrong for a fleet. It is the Redis driver's job, and the port is already in place. |
-| W23 | **P3** | **Purchase bills cannot be opened.** Invoices now have a document view; bills do not. Same shape, and `GET /purchases/:id` already returns most of what it needs. |
 | W24 | **P3** | **No server-rendered PDF.** The invoice prints correctly from the browser, which is how many small businesses produce one — but emailing it to a customer needs the render worker (headless Chromium, network-denied, technical_req §2), which does not exist. |
-| W20 | **P3** | **Payments to suppliers have no screen.** The `payment` voucher type, the API and the allocation logic all handle them; only the receipt side has a UI. |
+| W20 | **P3** | **Payments to suppliers have no screen.** The `payment` voucher type, the API and the allocation logic all handle them — and now demonstrably so, since the valuation bug that made them post at nil is fixed and covered. Only the receipt side has a UI. Note the endpoint is `POST /receipts` with `kind: "payment"`; the URL says receipt for what may be a payment, which is worth renaming when the screen lands. |
 | W25 | **P3** | **There is no team management, on either side.** Settings covers the company, its numbering and the signed-in user's own security. Inviting a colleague, assigning a role and removing someone who has left do not exist as endpoints, let alone screens — so every company is a single user, and SEC-2.5 maker–checker (S6) cannot be built until they do. |
 | W26 | **P4** | **Branding and branches are not editable.** `companies.branding` is accepted by `PATCH /companies/:id` and no screen sets it, and branches have no UI at all. The invoice document view prints the company name and GSTIN, which is what Rule 46 requires; a logo is not required and is not yet offered. |
 | W21 | **P4** | **The chart of accounts is read-only.** `GET /accounts` exists; nothing creates or re-groups an account. It belongs with Settings, and a half-built editor for the structure every posting depends on would be worse than none. |
@@ -76,6 +75,7 @@ a reader would reasonably assume the control is active. It is not.
 | I6 | **P3** | **`npm run smoke` is not in `npm run gate`.** It needs a running server, so it cannot simply be appended; it needs a start/wait/stop wrapper. |
 | I7 | **P4** | **Health check is shallow.** It queries the database but reports nothing about queue depth, outbox backlog or dead-lettered jobs — the things that actually indicate trouble. |
 | I8 | **P4** | **`FilesystemStorageAdapter.signedUrl` points at `/api/v1/documents/download`, which does not exist.** Signed URLs are generated and unusable until the documents module lands. |
+| I11 | **P3** | **`no-float-money` still has blind spots.** It now sees through `Number()`, `parseFloat()` and `parseInt()`, which is how the two live violations hid. It still cannot see a float reaching an accumulator through a `reduce` seed, or money arriving as an already-coerced variable several lines up. It is a lint rule, not a type — the durable fix is a branded `Money` type that a raw number cannot satisfy. |
 
 ### Known environment constraints
 
@@ -93,6 +93,11 @@ a reader would reasonably assume the control is active. It is not.
 
 | Session | Issue |
 |---|---|
+| 2026-09-01 (14) | **Every payment to a supplier posted worth nil, and none could be applied to a bill.** The no-tax valuation path summed a draft's *debits* to find what a settlement was worth. A receipt supplies its bank leg as a debit, so receipts were right and this stayed invisible; a payment supplies a credit, so the total came out zero and the allocation was then refused as applying more than the payment was worth. Supplier payments were, in practice, entirely unusable. Now valued from whichever side the caller actually supplied, with two unit tests and four smoke checks. This is the second bug in the same eight lines — the first halved every receipt — which is what an engine inferring a document's value from its own postings buys you. |
+| 2026-09-01 (14) | **Purchase bills can be opened** (W23). Deliberately not the invoice view with the nouns swapped: an invoice is a document we issue and must print correctly, a bill is one we received and must account for correctly. So it leads with the input credit, shows the supplier's own bill number as the primary identity because that is what GSTR-2B matches on, and has no print button — printing someone else's bill from our system produces a document that misrepresents itself. |
+| 2026-09-01 (14) | **`GET /purchases/:id` now carries the journal, the payments made against the bill, and what is still owed** — the three things the invoice detail already had and the bill did not. Cess is excluded from the input-credit figure on purpose: compensation cess is creditable only against cess, so folding it in would overstate what can actually be set off. |
+| 2026-09-01 (14) | **Money was being summed with floats in two controllers.** `allocations.reduce((sum, a) => sum + Number(a.amount), 0)` and `(Number(total) - applied)` — precisely what technical_req §1 forbids, in the figures that decide what a customer owes. The `no-float-money` rule could not see them because the operand was a `CallExpression`, so neither side looked money-ish; it now looks through `Number()`, `parseFloat()` and `parseInt()`, which turned up both immediately. |
+| 2026-09-01 (14) | **The two SQL verification suites hung instead of running.** `psql -U postgres` prompts for a password, and a prompt with no terminal attached does not fail — it blocks, which reads like a slow query rather than a missing credential. Both now go through `scripts/verify.mjs`, which hands psql the `DATABASE_URL` so it decodes its own percent-escapes, and says plainly what is missing when it cannot. |
 | 2026-08-27 (13) | **Settings** (F14). Three tabs, each changing something the ledger actually reads: the company and its GST registrations, document numbering, and the signed-in user's own security. No tab of decorative toggles — a settings screen full of controls with no effect teaches people that settings do not matter, and then they miss the one that does. |
 | 2026-08-27 (13) | **Nobody could turn on their own second factor.** `POST /auth/mfa/begin`, `/confirm` and `GET /auth/devices` had existed and been tested since the identity module landed, and no screen reached any of them. This is the "built but not wired" class the top of this file warns about, and it was the worst instance of it: the security page claimed a control the user could not use. |
 | 2026-08-27 (13) | **A GSTIN could only be added while signing up.** A company registering in a second state after onboarding had no way to record it, and would have invoiced from the wrong registration. `PATCH /companies/:id` and the registrations panel close that. |
