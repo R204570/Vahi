@@ -4,11 +4,84 @@
   min-height: 100vh;
 }
 
-/* The rail collapses to a top bar on narrow screens rather than becoming a
-   drawer: a drawer hides navigation behind a tap, and this is a product people
-   move around in constantly. */
+/* The rail stays put while a long page scrolls beside it. */
+.app > .rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.menuButton, .railClose, .place, .scrim { display: none; }
+
+/* On a narrow screen the rail is a drawer. It used to stack above the page
+   instead, to keep navigation one tap away — but at nine sections that put a
+   full screen of menu in front of every page. */
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+
+  .app > .rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: var(--z-modal);
+    width: min(290px, 84vw);
+    transform: translateX(-100%);
+    /* Hidden as well as moved, so a keyboard cannot reach links nobody can
+       see. The delay lets it finish sliding out first. */
+    visibility: hidden;
+    transition:
+      transform var(--duration-slide) var(--ease-out),
+      visibility 0s linear var(--duration-slide);
+  }
+  .app[data-nav-open] > .rail {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-3);
+    transition: transform var(--duration-slide) var(--ease-out);
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: var(--graphite-975);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-slow) var(--ease-out);
+  }
+  /* The sections follow the drawer in. */
+  .app[data-nav-open] .navScroll > * { animation: var(--enter-slide); }
+  .app[data-nav-open] .navScroll > :nth-child(2) { animation-delay: var(--stagger-sm); }
+  .app[data-nav-open] .navScroll > :nth-child(3) { animation-delay: calc(var(--stagger-sm) * 2); }
+  .app[data-nav-open] .navScroll > :nth-child(4) { animation-delay: calc(var(--stagger-sm) * 3); }
+  .app[data-nav-open] .navScroll > :nth-child(n + 5) { animation-delay: calc(var(--stagger-sm) * 4); }
+  .app[data-nav-open] > .scrim { opacity: 0.45; pointer-events: auto; }
+
+  .menuButton, .railClose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+    transition: background var(--duration-fast) var(--ease-out);
+  }
+  .menuButton { margin-left: calc(var(--space-6) * -1); color: var(--ink); }
+  .menuButton:active { background: var(--surface-2); }
+  .railClose { margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) calc(var(--space-5) * -1) auto; align-self: center; color: var(--rail-ink-2); }
+  .railClose:active { background: var(--rail-hover); }
+}
+
+:global(html):has(.app[data-nav-open]) { overflow: hidden; }
+
+/* Named so a page change moves the page and leaves the frame still. Wide
+   screens only: with the drawer sliding shut over it, a phone fades as one. */
+@media (min-width: 901px) {
+  .app > .rail { view-transition-name: rail; }
+  .topbar { view-transition-name: topbar; }
+  .main { view-transition-name: page; }
 }
 
 /* ---- brand ---------------------------------------------------------------- */
@@ -59,6 +132,7 @@
   background: var(--rail-hover);
   color: var(--rail-ink);
   text-align: left;
+  transition: background var(--duration-fast) var(--ease-out);
 }
 .switcherButton:hover:not(:disabled) { background: var(--rail-active); }
 .switcherButton:disabled { cursor: default; }
@@ -92,6 +166,7 @@
   padding: var(--space-2);
   margin: 0;
   list-style: none;
+  animation: var(--enter-drop);
 }
 
 .switcherOption {
@@ -222,6 +297,8 @@
   letter-spacing: var(--tracking-wider);
   color: var(--ink-3);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 .here { color: var(--ink); }
 .sep { color: var(--ink-4); margin: 0 var(--space-3); }
@@ -242,6 +319,7 @@
   font-size: var(--text-12);
   cursor: text;
   text-align: left;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 .search > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search:hover { border-color: var(--rule-strong); }
@@ -260,6 +338,29 @@
 
 .main { flex: 1; min-width: 0; display: flex; justify-content: center; }
 
+@media (max-width: 900px) {
+  .tag, .kbd { display: none; }
+  .item { min-height: 44px; font-size: var(--text-14); }
+  .signOut { padding: var(--space-6); }
+}
+
 @media (max-width: 640px) {
-  .crumbs { display: none; }
+  .topbar { padding: 0 var(--space-8); gap: var(--space-4); }
+  .crumbs, .search { display: none; }
+  .place {
+    display: block;
+    min-width: 0;
+    font-size: var(--text-14);
+    font-weight: var(--weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* What leaves the building is the document, never the frame around it. */
+@media print {
+  .app { display: block; }
+  .app > .rail, .scrim, .topbar { display: none; }
+  .main { display: block; }
 }

@@ -43,6 +43,7 @@ export function InvoiceList() {
   const columns: readonly Column<InvoiceRow>[] = [
     {
       key: 'number',
+      slot: 'title',
       header: 'Number',
       width: '18ch',
       // The number is the handle people reach for, so it is what opens the
@@ -61,6 +62,7 @@ export function InvoiceList() {
     },
     {
       key: 'party',
+      slot: 'subtitle',
       header: 'Party',
       render: (row) => row.party?.name ?? <span data-muted>No party</span>,
     },
@@ -79,6 +81,7 @@ export function InvoiceList() {
     },
     {
       key: 'total',
+      slot: 'aside',
       header: 'Total',
       numeric: true,
       width: '16ch',
@@ -86,6 +89,7 @@ export function InvoiceList() {
     },
     {
       key: 'status',
+      slot: 'note',
       header: 'Status',
       width: '14ch',
       render: (row) => (

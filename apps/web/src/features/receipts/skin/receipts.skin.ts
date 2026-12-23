@@ -22,3 +22,7 @@ export const receiptNewSkin: PageSkin = {
     insight: { background: 'surface-2', border: 'none', radius: 'md', padding: 'sm' },
   },
 };
+
+/** Payments are the same task from the other side, so they look the same. */
+export const paymentsSkin: PageSkin = { ...receiptsSkin, page: 'payments' };
+export const paymentNewSkin: PageSkin = { ...receiptNewSkin, page: 'payment-new' };

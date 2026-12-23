@@ -16,6 +16,25 @@ export interface OutstandingDocument {
   readonly overdueDays: number;
 }
 
+export type SettlementKind = 'receipt' | 'payment';
+
+/**
+ * What each kind of money may clear.
+ *
+ * One party can be both a customer and a supplier, and then "outstanding" has
+ * two sides that must not be mixed: applying a payment to an invoice they owe
+ * *us* would mark it settled by money that went the wrong way.
+ *
+ * A debit note sits with receipts: it is raised on a supplier and reduces what
+ * we owe them, so what settles it is a refund coming in.
+ */
+const SETTLES: Readonly<Record<SettlementKind, readonly string[]>> = {
+  receipt: ['sales_invoice', 'export_invoice', 'bill_of_supply', 'debit_note'],
+  payment: ['purchase_bill'],
+};
+
+const isSettlementKind = (kind: string): kind is SettlementKind => Object.hasOwn(SETTLES, kind);
+
 /**
  * Applying money to documents.
  *
@@ -38,13 +57,18 @@ export class AllocationService {
    * Oldest first because that is how money is actually applied — and because
    * an ageing report that let a user pay June before April would produce a
    * bucket profile that does not match the cash.
+   *
+   * Pass `settledBy` to see only the side that kind of money can clear.
    */
   async outstandingFor(
     tx: TenantClient,
     companyId: string,
     partyId: string,
     asOf: string = new Date().toISOString().slice(0, 10),
+    settledBy?: SettlementKind,
   ): Promise<OutstandingDocument[]> {
+    const kinds = settledBy ? SETTLES[settledBy] : Object.values(SETTLES).flat();
+
     const rows = await tx.$queryRaw<
       Array<{
         id: string;
@@ -71,8 +95,7 @@ export class AllocationService {
          AND v.voucher_date <= ${new Date(asOf)}
          -- Only documents that create a balance. A receipt is what settles
          -- these, not something to be settled itself.
-         AND v.kind IN ('sales_invoice', 'export_invoice', 'bill_of_supply',
-                        'purchase_bill', 'debit_note')
+         AND v.kind::TEXT = ANY(${kinds})
        GROUP BY v.id, v.number, v.kind, v.voucher_date, v.due_date, v.grand_total
       HAVING v.grand_total > COALESCE(SUM(a.amount), 0)
        ORDER BY v.voucher_date, v.id`;
@@ -117,20 +140,32 @@ export class AllocationService {
   ): Promise<{ allocated: string; unapplied: string }> {
     const settlement = await tx.voucher.findFirst({
       where: { id: input.settlementId },
-      select: { id: true, number: true, grandTotal: true, status: true, voucherDate: true },
+      select: {
+        id: true,
+        number: true,
+        kind: true,
+        partyId: true,
+        grandTotal: true,
+        status: true,
+        voucherDate: true,
+      },
     });
     if (!settlement) throw new ValidationError('That receipt could not be found.');
     if (settlement.status !== 'posted') {
       throw new ConflictError('Only a posted receipt can be applied to invoices.');
     }
+    if (!isSettlementKind(settlement.kind)) {
+      throw new ValidationError('Only a receipt or a payment can be applied to documents.');
+    }
+    const settles = SETTLES[settlement.kind];
 
     const total = Money.of(settlement.grandTotal.toString());
     const requested = Money.sum(input.lines.map((l) => Money.of(l.amount)));
 
     if (requested.greaterThan(total)) {
       throw new ValidationError(
-        `You are applying ${requested.toString()} of a receipt worth ${total.toString()}. ` +
-          `Reduce the amounts, or record the difference as a separate receipt.`,
+        `You are applying ${requested.toString()} of a ${settlement.kind} worth ${total.toString()}. ` +
+          `Reduce the amounts, or record the difference as a separate ${settlement.kind}.`,
       );
     }
 
@@ -143,9 +178,31 @@ export class AllocationService {
 
       const settled = await tx.voucher.findFirst({
         where: { id: line.voucherId },
-        select: { id: true, number: true, voucherDate: true, grandTotal: true },
+        select: {
+          id: true,
+          number: true,
+          kind: true,
+          partyId: true,
+          voucherDate: true,
+          grandTotal: true,
+        },
       });
       if (!settled) throw new ValidationError('One of those documents could not be found.');
+
+      if (!settles.includes(settled.kind)) {
+        throw new ValidationError(
+          settlement.kind === 'payment'
+            ? `${settled.number ?? 'That document'} is not a supplier bill, so a payment cannot clear it.`
+            : `${settled.number ?? 'That document'} is money you owe, so a receipt cannot clear it.`,
+        );
+      }
+      // The journal moved this party's balance and no other. Clearing someone
+      // else's document would make ageing disagree with the ledger.
+      if (settled.partyId !== settlement.partyId) {
+        throw new ValidationError(
+          `${settled.number ?? 'That document'} belongs to a different party from this ${settlement.kind}.`,
+        );
+      }
 
       const already = await tx.allocation.aggregate({
         where: { settledId: settled.id },
@@ -189,7 +246,7 @@ export class AllocationService {
     const allocated = Money.of(applied._sum.amount?.toString() ?? '0');
 
     this.logger.log(
-      `Applied ${allocated.toString()} of receipt ${settlement.number} across ${input.lines.length} document(s)`,
+      `Applied ${allocated.toString()} of ${settlement.kind} ${settlement.number} across ${input.lines.length} document(s)`,
     );
 
     return {

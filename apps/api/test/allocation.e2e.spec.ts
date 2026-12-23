@@ -8,6 +8,7 @@ import { PostingEngine } from '../src/modules/ledger/application/posting-engine.
 import { ChartOfAccountsResolver } from '../src/modules/ledger/infrastructure/chart-of-accounts.resolver.js';
 import { NumberAllocator } from '../src/modules/ledger/infrastructure/number-allocator.js';
 import { salesInvoiceType } from '../src/modules/billing/domain/sales-invoice.type.js';
+import { purchaseBillType } from '../src/modules/purchases/domain/purchase-bill.type.js';
 import { paymentType, receiptType } from '../src/modules/payments/domain/receipt.type.js';
 import { AllocationService } from '../src/modules/payments/application/allocation.service.js';
 import { CompanyProvisioner } from '../src/app/provisioning/company-provisioner.service.js';
@@ -69,6 +70,7 @@ beforeAll(async () => {
   registry.register(salesInvoiceType);
   registry.register(receiptType);
   registry.register(paymentType);
+  registry.register(purchaseBillType);
 
   const org = await owner.organization.create({
     data: { legalName: `Alloc Org ${Date.now()}`, encryptionKeyId: 'local/test' },
@@ -245,6 +247,93 @@ describe('a payment', () => {
     const party = lines.find((l) => l.account.code === 'C-0002');
     expect(Money.of(bank!.credit.toString()).toString()).toBe(Money.of('4200').toString());
     expect(Money.of(party!.debit.toString()).toString()).toBe(Money.of('4200').toString());
+  });
+});
+
+/**
+ * One party, both sides: they buy from us and we buy from them. Nothing but the
+ * kind of document says which way the money should go.
+ */
+describe('which money may clear which document', () => {
+  const bill = (partyId: string): VoucherDraft => ({
+    ...invoice(),
+    kind: 'purchase_bill',
+    partyId,
+    reference: `SUP-${Math.random()}`,
+  });
+
+  const apply = (settlementId: string, voucherId: string) =>
+    scoped((tx) =>
+      allocations.allocate(tx as never, {
+        companyId,
+        settlementId,
+        settlementDate: '2025-07-02',
+        actorId,
+        lines: [{ voucherId, amount: '100' }],
+      }),
+    );
+
+  const post = (draft: VoucherDraft) => scoped((tx) => engine.post(tx, { draft, actorId }));
+
+  it('lists only the side that money can clear', async () => {
+    const theyOwe = await post(invoice());
+    const weOwe = await post(bill(customerId));
+
+    const seenBy = async (kind?: 'receipt' | 'payment') => {
+      const docs = await scoped((tx) =>
+        allocations.outstandingFor(tx as never, companyId, customerId, '2026-03-31', kind),
+      );
+      return [docs.some((d) => d.id === theyOwe.id), docs.some((d) => d.id === weOwe.id)];
+    };
+
+    expect(await seenBy('receipt')).toEqual([true, false]);
+    expect(await seenBy('payment')).toEqual([false, true]);
+    expect(await seenBy()).toEqual([true, true]);
+  });
+
+  it('lets a payment clear a supplier bill', async () => {
+    const owed = await post(bill(supplierId));
+    const paid = await post(payment('100'));
+    expect(Money.of((await apply(paid.id, owed.id)).unapplied).isZero()).toBe(true);
+  });
+
+  /**
+   * Regression. The bill's total included the tax we pay the government
+   * ourselves, so settling it in full overpaid the supplier. The odd paise
+   * matter too: a rounding leg with nothing to round left the journal
+   * unbalanced, and such a bill could not be posted at all.
+   */
+  it('owes a reverse-charge supplier the taxable value and no tax', async () => {
+    const owed = await post({
+      ...bill(supplierId),
+      isReverseCharge: true,
+      lines: [{ lineNo: 1, description: 'Freight', quantity: '1', rate: '1000.25', gstRate: '18' }],
+    });
+    expect(Money.of(owed.grandTotal).toString()).toBe('1000.2500');
+
+    const credited = await scoped(async (tx) =>
+      (tx as unknown as PrismaClient).journalLine.findFirstOrThrow({
+        where: { voucherId: owed.id, account: { code: 'C-0002' } },
+        select: { credit: true },
+      }),
+    );
+    expect(Money.of(credited.credit.toString()).toString()).toBe('1000.2500');
+  });
+
+  it('refuses a payment against an invoice, and a receipt against a bill', async () => {
+    const theyOwe = await post(invoice());
+    const weOwe = await post(bill(customerId));
+    const paid = await post({ ...payment('100'), partyId: customerId });
+    const received = await post(receipt('100'));
+
+    await expect(apply(paid.id, theyOwe.id)).rejects.toThrow(/not a supplier bill/i);
+    await expect(apply(received.id, weOwe.id)).rejects.toThrow(/money you owe/i);
+  });
+
+  it("refuses to clear another party's document", async () => {
+    const weOweCustomer = await post(bill(customerId));
+    const paidSupplier = await post(payment('100'));
+    await expect(apply(paidSupplier.id, weOweCustomer.id)).rejects.toThrow(/different party/i);
   });
 });
 

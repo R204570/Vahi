@@ -31,6 +31,7 @@
 .docs tbody tr:last-child td { border-bottom: none; }
 
 .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.docs thead th.num { text-align: right; }
 
 .overdue { font-family: var(--font-mono); font-size: var(--text-10-5); color: var(--neg); }
 
@@ -49,6 +50,11 @@
   outline: none;
 }
 .apply:focus { border-color: var(--rule-focus); }
+@media (pointer: coarse) { .apply { font-size: var(--text-input); } }
+@media screen and (max-width: 640px) {
+  .docs tbody td.applyCell { grid-column: 1 / -1; display: flex; align-items: center; }
+  .applyCell .apply { flex: 1; min-width: 0; }
+}
 
 .settled { padding: var(--space-12) var(--space-8); text-align: center; }
 .settled p { font-size: var(--text-13); color: var(--ink-2); margin: 0; }
@@ -88,14 +94,16 @@
   padding-top: var(--space-5);
   border-top: var(--border-hairline) solid var(--rule);
 }
-.onAccount > span {
+/* The label only. `> span` alone also matched the Money beside it, which printed
+   the balance as the smallest figure on the page. */
+.onAccount > span:first-child {
   font-family: var(--font-mono);
   font-size: var(--text-10);
   text-transform: uppercase;
   letter-spacing: var(--tracking-wider);
   color: var(--ink-3);
 }
-.onAccount[data-negative] > span { color: var(--neg); }
+.onAccount[data-negative] > span:first-child { color: var(--neg); }
 
 .note {
   font-size: var(--text-11);

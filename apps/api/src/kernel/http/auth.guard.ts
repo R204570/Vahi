@@ -60,10 +60,14 @@ export class AuthGuard implements CanActivate {
       throw new UnauthenticatedError();
     }
 
+    // On a public route a credential that no longer works means "nobody", not
+    // "refused". Otherwise the cookie of an ended session blocks the one request
+    // that would replace it: signing in, right after a password reset.
     let claims: AccessTokenClaims;
     try {
       claims = await this.jwt.verifyAsync<AccessTokenClaims>(token);
     } catch {
+      if (isPublic) return true;
       // Expired and forged are the same answer to the caller; the log knows more.
       throw new UnauthenticatedError('Your session has expired. Please sign in again.');
     }
@@ -76,6 +80,7 @@ export class AuthGuard implements CanActivate {
     });
 
     if (!principal) {
+      if (isPublic) return true;
       // The session was revoked, the membership removed, or the practice
       // authorisation withdrawn since the token was minted (SEC-2.8).
       throw new UnauthenticatedError('That session is no longer valid.');

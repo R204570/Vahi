@@ -157,6 +157,20 @@ COMMIT;
 
 RESET ROLE;
 
+-- --- 9. No books table was added without its lock ---------------------------
+-- The checks above try the door on a few tables. This asks about every one, so
+-- a new migration that forgets RLS fails here rather than in a customer's books.
+INSERT INTO rls_results
+SELECT 'every books table has RLS forced',
+       CASE WHEN count(*) = 0 THEN 'pass'
+            ELSE 'FAIL — ' || string_agg(n.nspname || '.' || c.relname, ', ') END
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'company_id'
+ WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+   AND n.nspname IN ('masters', 'ledger')
+   AND NOT (c.relrowsecurity AND c.relforcerowsecurity);
+
 \set QUIET off
 SELECT check_name, outcome FROM rls_results ORDER BY check_name;
 SELECT count(*) FILTER (WHERE outcome LIKE 'FAIL%') AS failures, count(*) AS total FROM rls_results;

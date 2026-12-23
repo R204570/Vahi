@@ -13,13 +13,13 @@
   color: var(--ink);
   white-space: nowrap;
   transition:
+    color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
     background var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 
 .button:hover:not(:disabled) { border-color: var(--rule-strong); }
-.button:active:not(:disabled) { transform: translateY(1px); }
 
 .button:disabled {
   opacity: 0.5;
@@ -98,9 +98,12 @@
   to { transform: rotate(360deg); }
 }
 
+@media (pointer: coarse) {
+  .kbd { display: none; }
+}
+
 /* prefers-reduced-motion zeroes the duration tokens, but a keyframe animation
    needs telling separately. */
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2s; }
-  .button:active:not(:disabled) { transform: none; }
 }

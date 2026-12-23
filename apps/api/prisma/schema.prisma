@@ -112,6 +112,8 @@ model Company {
   vouchers          Voucher[]
   numberingSeries   NumberingSeries[]
   periodLocks       PeriodLock[]
+  assets            Asset[]
+  depreciationRuns  DepreciationRun[]
 
   @@index([organizationId])
   @@map("companies")
@@ -171,6 +173,7 @@ model FinancialYear {
   company         Company           @relation(fields: [companyId], references: [id])
   vouchers        Voucher[]
   numberingSeries NumberingSeries[]
+  depreciationRuns DepreciationRun[]
 
   @@unique([companyId, startsOn])
   @@map("financial_years")
@@ -745,6 +748,10 @@ model Voucher {
   journalLines    JournalLine[]
   settlements     Allocation[]     @relation("Settlements")
   settledBy       Allocation[]     @relation("Settled")
+  assetsBought    Asset[]          @relation("AssetSource")
+  assetsDisposed  Asset[]          @relation("AssetDisposal")
+  depreciation    DepreciationRun[] @relation("RunVoucher")
+  depreciationUndone DepreciationRun[] @relation("RunReversal")
 
   @@id([id, voucherDate])
   @@index([companyId, kind, voucherDate(sort: Desc)])
@@ -775,7 +782,11 @@ model VoucherLine {
   batchId         String?  @map("batch_id") @db.Uuid
   costCentreId    String?  @map("cost_centre_id") @db.Uuid
   ledgerAccountId String?  @map("ledger_account_id") @db.Uuid
+  /// False where the law withholds the credit (CGST Act s.17(5)); the tax is
+  /// then part of the cost of what was bought.
+  itcEligible     Boolean  @default(true) @map("itc_eligible")
 
+  assets  Asset[]
   voucher Voucher   @relation(fields: [voucherId, voucherDate], references: [id, voucherDate], onDelete: Cascade)
   item    Item?     @relation(fields: [itemId], references: [id])
   taxes   LineTax[]
@@ -896,6 +907,101 @@ model Allocation {
   @@index([companyId, settledId])
   @@index([companyId, settlementId])
   @@map("allocations")
+  @@schema("ledger")
+}
+
+/// The fixed-asset register (PRD F13). Rates and useful lives are not here: they
+/// are law, and live in the assets module's catalogue under `category`.
+model Asset {
+  id                   String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId            String    @map("company_id") @db.Uuid
+  code                 String
+  name                 String
+  identifier           String?
+  category             String
+  acquiredOn           DateTime  @map("acquired_on") @db.Date
+  putToUseOn           DateTime? @map("put_to_use_on") @db.Date
+  cost                 Decimal   @db.Decimal(18, 4)
+  residualValue        Decimal   @default(0) @map("residual_value") @db.Decimal(18, 4)
+  lifeYears            Int?      @map("life_years") @db.SmallInt
+  method               String    @default("slm")
+  source               String
+  sourceVoucherId      String?   @map("source_voucher_id") @db.Uuid
+  sourceVoucherDate    DateTime? @map("source_voucher_date") @db.Date
+  sourceLineId         String?   @map("source_line_id") @db.Uuid
+  openingOn            DateTime? @map("opening_on") @db.Date
+  openingAccumulated   Decimal   @default(0) @map("opening_accumulated") @db.Decimal(18, 4)
+  openingTaxWdv        Decimal?  @map("opening_tax_wdv") @db.Decimal(18, 4)
+  additionalAcceptedAt DateTime? @map("additional_accepted_at") @db.Timestamptz(6)
+  additionalAcceptedBy String?   @map("additional_accepted_by") @db.Uuid
+  disposedOn           DateTime? @map("disposed_on") @db.Date
+  disposalValue        Decimal?  @map("disposal_value") @db.Decimal(18, 4)
+  disposalDepreciation Decimal?  @map("disposal_depreciation") @db.Decimal(18, 4)
+  disposalReference    String?   @map("disposal_reference")
+  disposalVoucherId    String?   @map("disposal_voucher_id") @db.Uuid
+  disposalVoucherDate  DateTime? @map("disposal_voucher_date") @db.Date
+  disposalInvoiceId    String?   @map("disposal_invoice_id") @db.Uuid
+  removedAt            DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedBy            String?   @map("removed_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String    @map("created_by") @db.Uuid
+
+  company         Company            @relation(fields: [companyId], references: [id])
+  sourceVoucher   Voucher?           @relation("AssetSource", fields: [sourceVoucherId, sourceVoucherDate], references: [id, voucherDate])
+  sourceLine      VoucherLine?       @relation(fields: [sourceLineId], references: [id])
+  disposalVoucher Voucher?           @relation("AssetDisposal", fields: [disposalVoucherId, disposalVoucherDate], references: [id, voucherDate])
+  lines           DepreciationLine[]
+
+  @@unique([companyId, code])
+  @@index([companyId, category])
+  @@map("assets")
+  @@schema("ledger")
+}
+
+/// One posting of depreciation, undone as a whole or not at all (F13 AC3).
+model DepreciationRun {
+  id                  String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  financialYearId     String    @map("financial_year_id") @db.Uuid
+  periodStart         DateTime  @map("period_start") @db.Date
+  periodEnd           DateTime  @map("period_end") @db.Date
+  total               Decimal   @db.Decimal(18, 4)
+  status              String    @default("posted")
+  voucherId           String    @map("voucher_id") @db.Uuid
+  voucherDate         DateTime  @map("voucher_date") @db.Date
+  reversalVoucherId   String?   @map("reversal_voucher_id") @db.Uuid
+  reversalVoucherDate DateTime? @map("reversal_voucher_date") @db.Date
+  runBy               String    @map("run_by") @db.Uuid
+  runAt               DateTime  @default(now()) @map("run_at") @db.Timestamptz(6)
+  reversedBy          String?   @map("reversed_by") @db.Uuid
+  reversedAt          DateTime? @map("reversed_at") @db.Timestamptz(6)
+
+  company         Company            @relation(fields: [companyId], references: [id])
+  financialYear   FinancialYear      @relation(fields: [financialYearId], references: [id])
+  voucher         Voucher            @relation("RunVoucher", fields: [voucherId, voucherDate], references: [id, voucherDate])
+  reversalVoucher Voucher?           @relation("RunReversal", fields: [reversalVoucherId, reversalVoucherDate], references: [id, voucherDate])
+  lines           DepreciationLine[]
+
+  @@map("depreciation_runs")
+  @@schema("ledger")
+}
+
+/// Append-only, like the journal it explains.
+model DepreciationLine {
+  id           String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String  @map("company_id") @db.Uuid
+  runId        String  @map("run_id") @db.Uuid
+  assetId      String  @map("asset_id") @db.Uuid
+  openingValue Decimal @map("opening_value") @db.Decimal(18, 4)
+  depreciation Decimal @db.Decimal(18, 4)
+  closingValue Decimal @map("closing_value") @db.Decimal(18, 4)
+
+  run   DepreciationRun @relation(fields: [runId], references: [id])
+  asset Asset           @relation(fields: [assetId], references: [id])
+
+  @@unique([runId, assetId])
+  @@index([companyId, assetId])
+  @@map("depreciation_lines")
   @@schema("ledger")
 }
 

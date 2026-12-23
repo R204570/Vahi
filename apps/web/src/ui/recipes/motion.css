@@ -1,0 +1,118 @@
+/* ===========================================================================
+   Motion.
+
+   Unhurried, and felt rather than noticed:
+
+     page change   the old page fades out as the new one rises in, piece by piece
+     arrival       cards fade in; rows of data follow one another down the table
+     press         a button gives, ripples and springs back (ui/press.ts)
+     dropdown      a short drop from the control that opened it
+     reveal        on the public pages, sections rise as they are scrolled to
+
+   The rail and the top bar hold still between pages. What does not move is what
+   makes the rest read as calm rather than busy.
+
+   Nothing here blocks: a page can be clicked, typed into and scrolled while it
+   is still arriving.
+
+   --- Less motion ---
+   prefers-reduced-motion means less *movement*, not no feedback. density.css
+   sets the distances to zero and shortens the durations, so everything below
+   becomes a brief fade in place. Never add a literal distance here.
+   =========================================================================== */
+
+@keyframes vahi-fade-in { from { opacity: 0; } }
+@keyframes vahi-rise-in { from { opacity: 0; transform: translateY(var(--rise)); } }
+@keyframes vahi-row-in { from { opacity: 0; transform: translateY(var(--rise-sm)); } }
+@keyframes vahi-drop-in { from { opacity: 0; transform: translateY(calc(var(--rise-sm) * -1)); } }
+@keyframes vahi-slide-in { from { opacity: 0; transform: translateX(calc(var(--rise) * -1)); } }
+
+@media screen {
+  /* --- arrival ------------------------------------------------------------ */
+  [data-surface='panel'],
+  [data-surface='table-card'],
+  [data-surface='glance'],
+  [data-surface='insight'],
+  [data-surface='empty'] {
+    animation: var(--enter-fade);
+  }
+
+  /* Data replacing a skeleton. The skeleton itself stays put. */
+  [data-surface] tbody > tr { animation: var(--enter-row); }
+  [data-surface] tbody > tr:nth-child(2) { animation-delay: var(--stagger-sm); }
+  [data-surface] tbody > tr:nth-child(3) { animation-delay: calc(var(--stagger-sm) * 2); }
+  [data-surface] tbody > tr:nth-child(4) { animation-delay: calc(var(--stagger-sm) * 3); }
+  [data-surface] tbody > tr:nth-child(5) { animation-delay: calc(var(--stagger-sm) * 4); }
+  [data-surface] tbody > tr:nth-child(6) { animation-delay: calc(var(--stagger-sm) * 5); }
+  [data-surface] tbody > tr:nth-child(7) { animation-delay: calc(var(--stagger-sm) * 6); }
+  [data-surface] tbody > tr:nth-child(n + 8) { animation-delay: calc(var(--stagger-sm) * 7); }
+  [aria-busy='true'] tbody > tr { animation: none; }
+
+  /* --- a page, piece by piece --------------------------------------------- */
+  [data-surface='page'] > *,
+  [data-enter] > * {
+    animation: var(--enter-rise);
+  }
+  [data-surface='page'] > :nth-child(2),
+  [data-enter] > :nth-child(2) { animation-delay: var(--stagger); }
+  [data-surface='page'] > :nth-child(3),
+  [data-enter] > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  [data-surface='page'] > :nth-child(4),
+  [data-enter] > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  [data-surface='page'] > :nth-child(n + 5),
+  [data-enter] > :nth-child(n + 5) { animation-delay: calc(var(--stagger) * 4); }
+
+  /* --- reveal on scroll (ui/reveal.ts) ------------------------------------ */
+  [data-reveal='wait'] { opacity: 0; }
+  [data-reveal='in'] {
+    animation: var(--enter-rise);
+    animation-delay: calc(var(--stagger) * var(--i, 0));
+  }
+}
+
+/* --- press ----------------------------------------------------------------
+   A gradient rather than a growing circle, so the ripple stays inside the
+   button's own corners without clipping anything else drawn there. Registered,
+   because an unregistered property jumps instead of animating. */
+@property --press-spread {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* `:where` adds no weight: a button positioned by its own stylesheet stays so. */
+:where(button, nav a) { position: relative; -webkit-tap-highlight-color: transparent; }
+:where(button, nav a)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle farthest-corner at var(--press-x, 50%) var(--press-y, 50%),
+    currentColor var(--press-spread),
+    transparent calc(var(--press-spread) + 12%)
+  );
+}
+
+/* --- page change ----------------------------------------------------------
+   The router wraps each navigation in document.startViewTransition(), which
+   fades the old page out. The rise is the new page's own, above, so it also
+   plays in a browser without view transitions. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-normal);
+  animation-timing-function: var(--ease-soft);
+}
+
+/* The snapshot sits above the page while it plays. Without this a quick second
+   tap lands on a picture of the button instead of the button. */
+::view-transition { pointer-events: none; }
+
+/* Pages differ in height. Stretching one into the other squashes the text. */
+::view-transition-old(page),
+::view-transition-new(page) {
+  height: auto;
+}

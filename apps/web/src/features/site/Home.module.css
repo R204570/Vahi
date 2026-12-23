@@ -66,6 +66,11 @@
 .shotTable td { padding: var(--space-5) var(--space-8); border-bottom: var(--border-hairline) solid var(--rule); }
 .shotTable tr:last-child td { border-bottom: none; }
 
+@media (max-width: 640px) {
+  .shotTable { font-size: var(--text-11); }
+  .shotTable td { padding: var(--space-4) var(--space-4); }
+}
+
 .shotMono { font-family: var(--font-mono); color: var(--ink); }
 .shotAmount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
 .shotStatus { font-family: var(--font-mono); font-size: var(--text-10-5); }
@@ -74,7 +79,8 @@
 .shotStatus[data-tone='dim'] { color: var(--ink-3); }
 
 /* ---- proof band ----------------------------------------------------------- */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-10); margin-top: var(--space-10); }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-10); margin-top: var(--space-10); }
+@media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 780px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 
 .statValue {
@@ -107,20 +113,15 @@
 .claim p { font-size: var(--text-13); color: var(--ink-2); line-height: var(--leading-relaxed); margin: 0; }
 
 /* ---- quote band ----------------------------------------------------------- */
-.splitQuote { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-14); align-items: center; }
-@media (max-width: 900px) { .splitQuote { grid-template-columns: 1fr; } }
-
-.quote { margin: 0; border-left: var(--border-thick) solid var(--accent); padding-left: var(--space-9); }
-.quote p { font-family: var(--font-serif); font-size: var(--text-20); line-height: 1.5; margin: 0 0 var(--space-8); }
-.quote footer { display: grid; gap: var(--space-1); }
-.quoteWho { font-size: var(--text-13); }
-.quoteWhere {
-  font-family: var(--font-mono);
-  font-size: var(--text-10-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  color: #8895a8;
-}
 
 /* ---- close ---------------------------------------------------------------- */
 .close { display: grid; gap: var(--space-7); justify-items: center; text-align: center; }
+
+/* Rises to meet the pointer. Not on touch, where :hover sticks after a tap. */
+@media (hover: hover) {
+  .claim { transition: transform var(--duration-normal) var(--ease-soft), box-shadow var(--duration-normal) var(--ease-soft), border-color var(--duration-normal) var(--ease-soft); }
+  .claim:hover { transform: translateY(calc(var(--rise-sm) / -2)); border-color: var(--rule-strong); box-shadow: var(--shadow-3); }
+}
+
+/* The product still follows the words in. */
+.heroGrid > .shot { animation: var(--enter-rise); animation-delay: calc(var(--stagger) * 3); }

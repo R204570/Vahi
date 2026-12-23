@@ -809,6 +809,9 @@ CREATE TABLE eway_bills (
   UNIQUE (ewb_number)
 );
 
+-- As built (session 16): not created. GSTR-1 and 3B are worked out from posted
+-- vouchers on every read, and closing a filed period uses ledger.period_locks.
+-- This table is needed once Vahi files through a GSP and must keep the ARN.
 CREATE TABLE gst_returns (
   id              UUID PRIMARY KEY DEFAULT uuidv7(),
   company_id      UUID NOT NULL REFERENCES companies(id),
@@ -977,6 +980,12 @@ CREATE TABLE stock_movements (
 ) PARTITION BY RANGE (voucher_date);
 
 -- Fixed assets: Income-tax Act block model + Companies Act useful life
+--
+-- AS BUILT (2026-12-23) this is simpler, and the migration
+-- 20261223000100_fixed_assets is the reference. There is no asset_blocks table:
+-- rates and lives are law, not company data, so they live in code
+-- (modules/assets/domain/catalogue.ts) with their sources. Runs are Companies
+-- Act only, because income-tax depreciation is calculated and never posted.
 CREATE TABLE asset_blocks (
   id            UUID PRIMARY KEY DEFAULT uuidv7(),
   company_id    UUID NOT NULL REFERENCES companies(id),

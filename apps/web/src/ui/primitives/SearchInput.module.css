@@ -11,7 +11,9 @@
   min-width: 200px;
   flex: 1;
   max-width: 320px;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
+@media (max-width: 640px) { .search { flex-basis: 100%; max-width: none; } }
 .search:focus-within { border-color: var(--rule-focus); }
 
 .search input {
@@ -19,7 +21,7 @@
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: var(--text-12-5);
+  font-size: var(--text-input);
   color: var(--ink);
   outline: none;
 }

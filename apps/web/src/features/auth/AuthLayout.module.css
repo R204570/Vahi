@@ -1,11 +1,5 @@
 .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
 
-/* On a phone the only thing that matters is the form. */
-@media (max-width: 860px) {
-  .split { grid-template-columns: 1fr; }
-  .pitch { display: none; }
-}
-
 .pitch {
   background: var(--navy);
   color: #e8ecf2;
@@ -88,3 +82,13 @@
 }
 .footer a { color: var(--accent); }
 .footer a:hover { color: var(--navy); text-decoration: underline; text-underline-offset: var(--space-1); }
+
+/* On a phone the only thing that matters is the form. Last in the file, because
+   a media query adds no weight: above `.pitch` it lost to it. */
+@media (max-width: 860px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .pitch { display: none; }
+}
+@media (max-width: 640px) {
+  .panel { padding: var(--space-10) var(--space-9); }
+}

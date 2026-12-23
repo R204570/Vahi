@@ -91,10 +91,18 @@
 .colNo { width: 3ch; color: var(--ink-3); font-family: var(--font-mono); }
 .colHsn { width: 10ch; font-family: var(--font-mono); font-size: var(--text-11); }
 .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lines thead th.num, .journal thead th.num { text-align: right; }
+
+@media screen and (max-width: 640px) {
+  .document { padding: var(--space-8) !important; }
+  .lines { margin-top: 0; }
+  .lines tbody tr { padding-left: 0 !important; padding-right: 0 !important; }
+}
 
 /* The rate and the money it produces, stacked — an accountant checks the rate
    against the HSN and the amount against the total, and wants both in one cell. */
 .taxAmount { display: block; font-size: var(--text-11); color: var(--ink-3); margin-top: var(--space-1); }
+@media screen and (max-width: 640px) { .taxAmount { display: inline; margin-left: var(--space-3); } }
 
 /* ---- totals --------------------------------------------------------------- */
 .totals {
@@ -118,7 +126,9 @@
   padding-top: var(--space-4);
   border-top: var(--border-hairline) solid var(--rule);
 }
-.grand > span {
+/* The label only. `> span` alone also matched the Money beside it, which printed
+   the total as the smallest figure on the page. */
+.grand > span:first-child {
   font-family: var(--font-mono);
   font-size: var(--text-10);
   text-transform: uppercase;
@@ -177,6 +187,11 @@
 
 .nothing { padding: var(--space-10) var(--space-7); font-size: var(--text-12); color: var(--ink-3); }
 
+@media screen and (max-width: 640px) {
+  .totals { justify-content: stretch; }
+  .journal thead th, .journal tbody td { padding-left: var(--space-5); padding-right: var(--space-5); }
+}
+
 /* ===========================================================================
    Print.
 
@@ -185,9 +200,12 @@
    our chart of accounts is not their business.
    =========================================================================== */
 @media print {
-  :global(.rail),
-  :global(header),
+  /* The app frame hides itself (Shell.module.css). Only our own page heading is
+     named here: a bare `header` also matches the invoice's own, which carries
+     the supplier, the GSTIN and the number. */
+  .pageHead,
   .status,
+  .creditPanel,
   .internal {
     display: none !important;
   }

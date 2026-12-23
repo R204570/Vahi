@@ -71,7 +71,7 @@ const SYSTEM_ROLES: ReadonlyArray<{
     patterns: [
       'company:read', 'party:*', 'item:*', 'account:*',
       'invoice:*', 'purchase:*', 'payment:*', 'banking:*',
-      'inventory:*', 'report:*', 'return:read', 'return:prepare',
+      'inventory:*', 'asset:*', 'report:*', 'return:read', 'return:file',
     ],
   },
   {
@@ -98,7 +98,7 @@ const SYSTEM_ROLES: ReadonlyArray<{
     description: 'A CA acting on client books under a granted authorisation.',
     patterns: [
       'company:read', 'party:read', 'item:read', 'account:*',
-      'invoice:read', 'purchase:read', 'payment:read', 'banking:read',
+      'invoice:read', 'purchase:read', 'payment:read', 'banking:read', 'asset:read',
       'report:*', 'return:*',
     ],
   },

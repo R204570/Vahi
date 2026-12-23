@@ -47,7 +47,7 @@ export function NumberingSettings() {
   const series = data?.items ?? [];
 
   return (
-    <div className={styles.sections}>
+    <div className={styles.sections} data-enter>
       <Surface role="panel" className={styles.section}>
         <h2 className={styles.sectionTitle}>Document numbering</h2>
         <p className={styles.lead}>
@@ -62,18 +62,18 @@ export function NumberingSettings() {
             document, so there is nothing to configure in advance.
           </p>
         ) : (
-          <table className={styles.seriesTable}>
+          <table className={styles.seriesTable} data-stack role="table">
             <caption className="sr-only">Numbering series</caption>
-            <thead>
-              <tr>
-                <th scope="col">Document</th>
-                <th scope="col">Year</th>
-                <th scope="col">Next number</th>
-                <th scope="col">Issued</th>
-                <th scope="col" />
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Document</th>
+                <th role="columnheader" scope="col">Year</th>
+                <th role="columnheader" scope="col">Next number</th>
+                <th role="columnheader" scope="col">Issued</th>
+                <th role="columnheader" scope="col" />
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {series.map((entry) => (
                 <SeriesRow
                   key={entry.id}
@@ -125,10 +125,10 @@ function SeriesRow({
   });
 
   return (
-    <tr>
-      <td>{VOUCHER_KIND_LABELS[series.kind] ?? series.kind}</td>
-      <td data-numeric>{series.financialYear}</td>
-      <td>
+    <tr role="row">
+      <td role="cell" data-slot="title">{VOUCHER_KIND_LABELS[series.kind] ?? series.kind}</td>
+      <td role="cell" data-label="Year" data-numeric>{series.financialYear}</td>
+      <td role="cell" data-label="Next">
         {editing ? (
           <div className={styles.seriesEdit}>
             <input
@@ -154,8 +154,8 @@ function SeriesRow({
           <span data-numeric>{series.preview}</span>
         )}
       </td>
-      <td data-numeric>{issued}</td>
-      <td className={styles.seriesActions}>
+      <td role="cell" data-label="Issued" data-numeric>{issued}</td>
+      <td role="cell" className={styles.seriesActions}>
         {editing ? (
           <>
             <Button size="sm" onClick={() => { setEditing(false); setError(null); }}>

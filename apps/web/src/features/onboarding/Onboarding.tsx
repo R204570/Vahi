@@ -110,7 +110,7 @@ export function Onboarding() {
         </ol>
       </header>
 
-      <main className={styles.panel}>
+      <main className={styles.panel} data-enter>
         {step === 'business' && (
           <Surface role="panel" className={styles.card}>
             <h1 className={styles.title}>Tell us about the business</h1>

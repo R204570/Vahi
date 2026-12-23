@@ -124,6 +124,22 @@
   gap: var(--space-4);
 }
 
+/* --- small screens -------------------------------------------------------- */
+@media screen and (max-width: 640px) {
+  [data-surface='page'] { padding: var(--space-9) var(--space-8) var(--space-16); }
+
+  /* Label left, figure right. Two across would fit until the first crore. */
+  [data-surface='glance'] { grid-template-columns: 1fr; }
+  [data-surface='kpi'] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-right: none;
+    border-bottom: var(--border-hairline) solid var(--rule);
+  }
+  [data-surface='kpi']:last-child { border-bottom: none; }
+}
+
 /* ===========================================================================
    Layer 4 — page-skin overrides.
 

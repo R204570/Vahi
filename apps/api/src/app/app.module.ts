@@ -12,6 +12,8 @@ import { KernelModule } from '../kernel/kernel.module.js';
 import { PermissionRegistry } from '../kernel/registry/permission.registry.js';
 import { ReportRegistry } from '../kernel/registry/report.registry.js';
 import { VoucherTypeRegistry } from '../kernel/registry/voucher-type.registry.js';
+import { AssetsModule } from '../modules/assets/assets.module.js';
+import { ReturnsModule } from '../modules/returns/returns.module.js';
 import { AuditModule } from '../modules/audit/audit.module.js';
 import { AuthorizationModule } from '../modules/authorization/authorization.module.js';
 import { BillingModule } from '../modules/billing/billing.module.js';
@@ -49,6 +51,8 @@ const FEATURE_MODULES = [
   BillingModule,
   PurchasesModule,
   PaymentsModule,
+  AssetsModule,
+  ReturnsModule,
   // Read side
   ReportingModule,
 ];

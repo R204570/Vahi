@@ -47,6 +47,15 @@ export interface LedgerPort {
   /** Saves without posting: no number, no journal, freely editable. */
   saveDraft(tx: TenantClient, input: PostVoucherInput): Promise<{ id: string }>;
 
+  /**
+   * Undoes a posted entry by posting its mirror image on the same date. Nothing
+   * is edited or deleted, so the books show both the entry and its undoing.
+   *
+   * For entries that carry no tax. A document that does is undone by the
+   * document the law names for it — a credit note, a debit note.
+   */
+  reverse(tx: TenantClient, input: ReverseVoucherInput): Promise<PostedVoucher>;
+
   balanceOf(tx: TenantClient, companyId: string, accountId: string, asOf?: string): Promise<AccountBalance>;
 
   isPeriodLocked(tx: TenantClient, companyId: string, date: string): Promise<boolean>;
@@ -56,6 +65,12 @@ export interface PostVoucherInput {
   readonly draft: VoucherDraft;
   readonly actorId: string;
   readonly idempotencyKey?: string | null;
+}
+
+export interface ReverseVoucherInput {
+  readonly voucherId: string;
+  readonly actorId: string;
+  readonly narration: string;
 }
 
 export const LEDGER_PORT = Symbol('LEDGER_PORT');

@@ -136,13 +136,35 @@
   --border-thick: 2px;
 
   /* --- Motion -------------------------------------------------------------
-     Short. A ledger should feel like paper that responds, not like an app
-     performing for you. */
-  --duration-instant: 80ms;
-  --duration-fast: 140ms;
-  --duration-normal: 220ms;
+     Soft and unhurried. Small things answer quickly; a whole page takes over
+     half a second to settle, though it can be used from the first frame. */
+  --duration-instant: 120ms;
+  --duration-fast: 220ms;
+  --duration-normal: 320ms;
+  --duration-slow: 480ms;
+  --duration-enter: 700ms;
+  /* A panel crossing the screen. Separate because it is movement and nothing
+     else, so it is the one duration that goes to zero for less motion. */
+  --duration-slide: 480ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Eases over its whole length. `--ease-out` covers nine tenths of the way in
+     the first third, which is crisp on a button and abrupt on a page. */
+  --ease-soft: cubic-bezier(0.25, 0.6, 0.35, 1);
+
+  /* How far things travel, and how far apart they set off. */
+  --rise: 28px;
+  --rise-sm: 12px;
+  --stagger: 90ms;
+  --stagger-sm: 45ms;
+
+  /* Named entrances, defined in recipes/motion.css. Tokens rather than bare
+     keyframe names because a CSS module renames any keyframe it mentions. */
+  --enter-fade: vahi-fade-in var(--duration-slow) var(--ease-soft) backwards;
+  --enter-rise: vahi-rise-in var(--duration-enter) var(--ease-soft) backwards;
+  --enter-row: vahi-row-in var(--duration-slow) var(--ease-soft) backwards;
+  --enter-drop: vahi-drop-in var(--duration-fast) var(--ease-soft) backwards;
+  --enter-slide: vahi-slide-in var(--duration-slow) var(--ease-soft) backwards;
 
   --z-base: 0;
   --z-sticky: 5;

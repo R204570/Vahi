@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { LoginInput, LoginOutcome, RegisterInput } from '@vahi/contracts';
 import { authenticator } from 'otplib';
 import { PrismaService } from '../../../kernel/db/prisma.service.js';
+import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { PasswordService } from '../../../kernel/crypto/password.service.js';
 import { ProtectedFields } from '../../../kernel/crypto/protected-fields.service.js';
 import {
@@ -37,6 +38,7 @@ export class AuthService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly db: TenantDb,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly protect: ProtectedFields,
@@ -190,11 +192,17 @@ export class AuthService {
     });
     if (!membership) throw new UnauthenticatedError('Your access has been removed.');
 
-    const lastCompany = await this.prisma.company.findFirst({
-      where: { organizationId: membership.organizationId, archivedAt: null },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true },
-    });
+    // Scoped, because companies sit behind row-level security: asked without a
+    // scope the database answers "none", and the user signs in to empty books.
+    const lastCompany = await this.db.withScope(
+      { organizationId: membership.organizationId, companyId: null, userId: user.id },
+      (tx) =>
+        tx.company.findFirst({
+          where: { organizationId: membership.organizationId, archivedAt: null },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+        }),
+    );
 
     await this.prisma.user.update({
       where: { id: user.id },

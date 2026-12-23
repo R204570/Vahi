@@ -83,6 +83,15 @@
   --rule: #dfe3ea;
 }
 
+/* Thumbs and small screens. Restated here because the block above sets the same
+   tokens on the same element, and would otherwise win over density.css. */
+@media (pointer: coarse) {
+  [data-context='site'] { --control-h: 44px; }
+}
+@media (max-width: 640px) {
+  [data-context='site'] { --site-gutter: var(--space-9); }
+}
+
 /* --- layout helpers, used only by site pages ----------------------------- */
 .site-wrap {
   max-width: var(--site-max);
@@ -152,4 +161,8 @@
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: var(--weight-regular);
+}
+
+@media (max-width: 640px) {
+  .site-section { padding: var(--space-16) 0; }
 }

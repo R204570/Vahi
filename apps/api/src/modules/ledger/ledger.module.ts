@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { VoucherTypeRegistry } from '../../kernel/registry/voucher-type.registry.js';
 import { PostingEngine } from './application/posting-engine.service.js';
 import { LEDGER_PORT } from './contracts/ledger.port.js';
+import { journalType, openingBalanceType } from './domain/direct.types.js';
 import { ChartOfAccountsResolver } from './infrastructure/chart-of-accounts.resolver.js';
 import { NumberAllocator } from './infrastructure/number-allocator.js';
 
@@ -23,4 +25,11 @@ import { NumberAllocator } from './infrastructure/number-allocator.js';
   ],
   exports: [LEDGER_PORT, PostingEngine, ChartOfAccountsResolver],
 })
-export class LedgerModule {}
+export class LedgerModule implements OnModuleInit {
+  constructor(private readonly voucherTypes: VoucherTypeRegistry) {}
+
+  onModuleInit(): void {
+    this.voucherTypes.register(journalType);
+    this.voucherTypes.register(openingBalanceType);
+  }
+}

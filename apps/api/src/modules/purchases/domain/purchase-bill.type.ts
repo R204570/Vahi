@@ -65,6 +65,16 @@ function taxByComponent(context: PostingContext): Map<TaxComponent, Money> {
   return totals;
 }
 
+/** Amounts summed per account, in the order the accounts first appear. */
+function byAccount(entries: ReadonlyArray<readonly [string, Money]>): Map<string, Money> {
+  const totals = new Map<string, Money>();
+  for (const [accountId, amount] of entries) {
+    if (amount.isZero()) continue;
+    totals.set(accountId, totals.get(accountId)?.plus(amount) ?? amount);
+  }
+  return totals;
+}
+
 function inwardPostings(context: PostingContext, direction: 1 | -1): PostingInstruction[] {
   const { accounts, draft } = context;
   const postings: PostingInstruction[] = [];
@@ -94,17 +104,23 @@ function inwardPostings(context: PostingContext, direction: 1 | -1): PostingInst
     narration: draft.narration ?? null,
   });
 
-  if (!taxable.isZero()) {
-    postings.push({ accountId: accounts.purchases, amount: taxable, side: expenseSide });
-  }
-
-  // Input credit: an asset, debited on a purchase.
-  for (const [component, amount] of taxByComponent(context)) {
-    postings.push({
-      accountId: accounts.taxInput[component],
-      amount,
-      side: expenseSide,
-    });
+  /**
+   * What was bought, and the credit on it.
+   *
+   * A line may name its own account — rent, a laptop — and is Purchases when it
+   * does not. The engine has already decided where each line's tax belongs: the
+   * input accounts, or, where credit is withheld, the same account as the line.
+   * Summing both by account puts blocked GST into the cost without a second rule.
+   */
+  const lineAccounts = new Map(draft.lines.map((line) => [line.lineNo, line.ledgerAccountId]));
+  const debits = byAccount([
+    ...context.taxes.map(
+      (t) => [lineAccounts.get(t.lineNo) ?? accounts.purchases, t.taxableValue] as const,
+    ),
+    ...context.taxes.flatMap((t) => t.components.map((c) => [c.accountId, c.amount] as const)),
+  ]);
+  for (const [accountId, amount] of debits) {
+    postings.push({ accountId, amount, side: expenseSide });
   }
 
   /**

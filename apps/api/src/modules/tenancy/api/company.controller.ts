@@ -17,6 +17,8 @@ const addGstinSchema = z.object({
   address: z.record(z.unknown()).optional(),
 });
 
+const updateGstinSchema = addGstinSchema.pick({ filingFrequency: true }).required();
+
 const updateCompanySchema = z.object({
   legalName: z.string().trim().min(2).max(200).optional(),
   tradeName: z.string().trim().max(200).nullish(),
@@ -175,6 +177,32 @@ export class CompanyController {
         });
 
         return registration;
+      },
+    );
+  }
+
+  /** How often returns are filed. The GSTIN itself never changes: a new one is a new row. */
+  @Patch(':id/gst-registrations/:registrationId')
+  @RequirePermission('company:update')
+  async updateGstin(
+    @Param('id') id: string,
+    @Param('registrationId') registrationId: string,
+    @Body(zodBody(updateGstinSchema)) input: z.infer<typeof updateGstinSchema>,
+  ) {
+    const principal = this.principal();
+    return this.db.withScope(
+      { organizationId: principal.organizationId, companyId: id, userId: principal.userId },
+      async (tx) => {
+        const found = await tx.gstRegistration.findFirst({
+          where: { id: registrationId, companyId: id },
+          select: { id: true },
+        });
+        if (!found) throw new NotFoundError('That GSTIN');
+        return tx.gstRegistration.update({
+          where: { id: registrationId },
+          data: { filingFrequency: input.filingFrequency },
+          select: { id: true, gstin: true, filingFrequency: true },
+        });
       },
     );
   }

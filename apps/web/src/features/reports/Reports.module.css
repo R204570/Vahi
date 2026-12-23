@@ -23,12 +23,25 @@
   font-size: var(--text-12-5);
   color: var(--ink-2);
 }
+.index button { transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
 .index button:hover { background: var(--surface-2); color: var(--ink); }
 .index button[data-active] {
   background: var(--surface-2);
   color: var(--ink);
   font-weight: var(--weight-medium);
   box-shadow: inset 2px 0 0 var(--action);
+}
+
+/* A strip to swipe rather than a list to scroll past: the report is what was
+   asked for, and it should be on the first screen. */
+@media (max-width: 900px) {
+  .index { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .index::-webkit-scrollbar { display: none; }
+  .index section { flex-shrink: 0; }
+  .index ul { display: flex; gap: var(--space-2); }
+  .groupName { margin-bottom: var(--space-2); padding-left: var(--space-5); }
+  .index button { white-space: nowrap; min-height: var(--control-h); }
+  .index button[data-active] { box-shadow: inset 0 calc(var(--border-thick) * -1) 0 var(--action); }
 }
 
 .main { min-width: 0; }
@@ -53,6 +66,12 @@
   font-family: var(--font-mono);
   font-size: var(--text-12);
   color: var(--ink);
+}
+@media (pointer: coarse) { .date { font-size: var(--text-input); } }
+/* The group an account belongs to is the one column a phone can spare: without
+   it, debit and credit are both on screen. It stays in the CSV. */
+@media screen and (max-width: 640px) {
+  .main [data-column='group'] { display: none; }
 }
 .date:focus { border-color: var(--rule-focus); outline: none; }
 
@@ -95,6 +114,11 @@
 
 .totalsFigures { display: flex; gap: var(--space-8); }
 .totalsFigures > * { width: 16ch; text-align: right; }
+@media screen and (max-width: 640px) {
+  .totals { flex-wrap: wrap; gap: var(--space-4) var(--space-8); }
+  .totalsFigures { flex: 1; justify-content: space-between; }
+  .totalsFigures > * { width: auto; }
+}
 
 /* ---- statement structure ---------------------------------------------------
    A profit and loss account or a balance sheet is a document with headings,

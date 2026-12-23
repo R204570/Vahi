@@ -209,24 +209,24 @@ export function InvoiceEditor() {
           {/* --- the lines ------------------------------------------------ */}
           <Surface role="table-card">
             <div className={styles.linesScroll}>
-              <table className={styles.lines}>
+              <table className={styles.lines} role="table">
                 <caption className="sr-only">Invoice lines</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className={styles.colNo}>#</th>
-                    <th scope="col">Description</th>
-                    <th scope="col" className={styles.colHsn}>HSN</th>
-                    <th scope="col" className={styles.colQty}>Qty</th>
-                    <th scope="col" className={styles.colRate}>Rate</th>
-                    <th scope="col" className={styles.colDisc}>Disc %</th>
-                    <th scope="col" className={styles.colGst}>GST %</th>
-                    <th scope="col" className={styles.colAmount}>Amount</th>
-                    <th scope="col" className={styles.colAction}>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className={styles.colNo}>#</th>
+                    <th role="columnheader" scope="col">Description</th>
+                    <th role="columnheader" scope="col" className={styles.colHsn}>HSN</th>
+                    <th role="columnheader" scope="col" className={styles.colQty}>Qty</th>
+                    <th role="columnheader" scope="col" className={styles.colRate}>Rate</th>
+                    <th role="columnheader" scope="col" className={styles.colDisc}>Disc %</th>
+                    <th role="columnheader" scope="col" className={styles.colGst}>GST %</th>
+                    <th role="columnheader" scope="col" className={styles.colAmount}>Amount</th>
+                    <th role="columnheader" scope="col" className={styles.colAction}>
                       <span className="sr-only">Remove</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {draft.lines.map((line, index) => (
                     <LineRow
                       key={line.key}
@@ -347,9 +347,9 @@ function LineRow({
   }));
 
   return (
-    <tr>
-      <td className={styles.colNo}>{index + 1}</td>
-      <td>
+    <tr role="row">
+      <td role="cell" className={styles.colNo}>{index + 1}</td>
+      <td role="cell" data-label="Description">
         <Combobox
           value={line.description}
           ariaLabel={`Line ${index + 1} description`}
@@ -377,7 +377,7 @@ function LineRow({
           }}
         />
       </td>
-      <td>
+      <td role="cell" data-label="HSN">
         <input
           className={styles.cellMono}
           value={line.hsnCode}
@@ -388,7 +388,7 @@ function LineRow({
           aria-label={`Line ${index + 1} HSN code`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="Qty">
         <input
           className={styles.cellNum}
           value={line.quantity}
@@ -397,7 +397,7 @@ function LineRow({
           aria-label={`Line ${index + 1} quantity`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="Rate">
         <input
           className={styles.cellNum}
           value={line.rate}
@@ -407,7 +407,7 @@ function LineRow({
           aria-label={`Line ${index + 1} rate`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="Disc %">
         <input
           className={styles.cellNum}
           value={line.discountPct}
@@ -416,24 +416,24 @@ function LineRow({
           aria-label={`Line ${index + 1} discount percent`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="GST %">
         <select
           className={styles.cellSelect}
           value={line.gstRate}
           onChange={(e) => onChange({ gstRate: e.target.value })}
           aria-label={`Line ${index + 1} GST rate`}
         >
-          {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => (
+          {['0', '0.25', '3', '5', '12', '18', '28', '40'].map((rate) => (
             <option key={rate} value={rate}>
               {rate}%
             </option>
           ))}
         </select>
       </td>
-      <td className={styles.colAmount}>
+      <td role="cell" data-label="Amount" className={styles.colAmount}>
         <Money value={amount} showCurrency={false} />
       </td>
-      <td className={styles.colAction}>
+      <td role="cell" className={styles.colAction}>
         <IconButton
           label={`Remove line ${index + 1}`}
           icon={<Icons.trash size={13} />}
@@ -442,7 +442,7 @@ function LineRow({
       </td>
       {/* Enter anywhere in the row adds the next one — invoice entry should
           never require reaching for the mouse. */}
-      <td className={styles.hiddenCell}>
+      <td role="cell" className={styles.hiddenCell}>
         <input
           className="sr-only"
           onKeyDown={(e) => {

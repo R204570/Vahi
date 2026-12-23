@@ -17,7 +17,7 @@
     "dev": "npm run dev --workspaces --if-present",
     "dev:api": "npm run dev -w @vahi/api",
     "dev:web": "npm run dev -w @vahi/web",
-    "typecheck": "tsc -b --pretty && npm run typecheck -w @vahi/web",
+    "typecheck": "tsc -b packages/contracts --pretty && tsc --noEmit -p apps/api && npm run typecheck -w @vahi/web",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @vahi/api",

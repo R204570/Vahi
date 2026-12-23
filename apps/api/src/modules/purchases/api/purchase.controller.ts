@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
 import { Money, pageQuerySchema, voucherStatusSchema } from '@vahi/contracts';
 import { z } from 'zod';
-import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
-import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
+import { TenantDb, type TenantClient } from '../../../kernel/db/tenant-db.service.js';
+import { NotFoundError, UnauthenticatedError, ValidationError } from '../../../kernel/errors/domain-error.js';
 import { RequirePermission } from '../../../kernel/http/auth.guard.js';
 import { currentPrincipal } from '../../../kernel/http/request-context.js';
 import { zodBody } from '../../../kernel/http/zod.pipe.js';
+import { SYSTEM_ACCOUNT_CODES } from '../../ledger/contracts/accounts.js';
 import { LEDGER_PORT, type LedgerPort } from '../../ledger/contracts/ledger.port.js';
 
 const lineSchema = z.object({
@@ -20,6 +21,8 @@ const lineSchema = z.object({
   gstRate: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
   /** Expense-ledger mode: book straight to an account rather than to an item. */
   ledgerAccountId: z.string().uuid().nullish(),
+  /** False when GST on this line cannot be claimed back (CGST Act s.17(5)). */
+  itcEligible: z.boolean().default(true),
 });
 
 const createBillSchema = z.object({
@@ -144,6 +147,7 @@ export class PurchaseController {
               discountAmount: true,
               taxableValue: true,
               gstRate: true,
+              itcEligible: true,
               taxes: { select: { component: true, rate: true, amount: true } },
             },
           },
@@ -262,14 +266,58 @@ export class PurchaseController {
     };
 
     if (!input.post) {
-      return this.db.withCompany(principal, (tx) =>
-        this.ledger.saveDraft(tx, { draft, actorId: principal.userId }),
-      );
+      return this.db.withCompany(principal, async (tx) => {
+        await this.assertLineAccounts(tx, input.lines);
+        return this.ledger.saveDraft(tx, { draft, actorId: principal.userId });
+      });
     }
 
-    return this.db.posting(principal, (tx) =>
-      this.ledger.post(tx, { draft, actorId: principal.userId }),
+    return this.db.posting(principal, async (tx) => {
+      await this.assertLineAccounts(tx, input.lines);
+      return this.ledger.post(tx, { draft, actorId: principal.userId });
+    });
+  }
+
+  /**
+   * A line may be booked to a cost or to a fixed asset, and to nothing else.
+   *
+   * The lookup runs under row-level security, so another company's account is
+   * simply not found — which matters, because the foreign key on the journal
+   * would accept it. Bank, tax and control accounts are refused: they are moved
+   * by the documents that own them, and a bill line that moved one directly
+   * would leave its statement disagreeing with the ledger.
+   */
+  private async assertLineAccounts(
+    tx: TenantClient,
+    lines: ReadonlyArray<z.infer<typeof lineSchema>>,
+  ): Promise<void> {
+    const ids = [...new Set(lines.flatMap((l) => (l.ledgerAccountId ? [l.ledgerAccountId] : [])))];
+    if (ids.length === 0) return;
+
+    const accounts = await tx.ledgerAccount.findMany({
+      where: { id: { in: ids }, archivedAt: null },
+      select: { id: true, code: true, accountKind: true, isSystem: true, group: { select: { nature: true } } },
+    });
+    const allowed = new Set(
+      accounts
+        .filter(
+          (a) =>
+            a.accountKind === 'fixed_asset' ||
+            a.code === SYSTEM_ACCOUNT_CODES.purchases ||
+            (a.accountKind === 'general' && a.group.nature === 'expense' && !a.isSystem),
+        )
+        .map((a) => a.id),
     );
+
+    const errors: Record<string, string[]> = {};
+    lines.forEach((line, index) => {
+      if (line.ledgerAccountId && !allowed.has(line.ledgerAccountId)) {
+        errors[`lines.${index}.ledgerAccountId`] = ['Choose an expense or a fixed asset account.'];
+      }
+    });
+    if (Object.keys(errors).length > 0) {
+      throw new ValidationError('A bill can only be booked to an expense or a fixed asset.', errors);
+    }
   }
 
   private principal() {

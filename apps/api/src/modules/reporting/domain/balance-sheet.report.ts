@@ -1,4 +1,4 @@
-import { Money } from '@vahi/contracts';
+import { addDays, Money } from '@vahi/contracts';
 import type { TenantClient } from '../../../kernel/db/tenant-db.service.js';
 import type {
   ReportDefinition,
@@ -14,11 +14,14 @@ import { accountBalances, groupBy, periodResult, withActivity } from './balances
  * **a balance sheet does not balance without the current period's profit.**
  *
  * Assets equal liabilities plus equity only once the year's result is included
- * in equity — profit is money the business owes its owners. Retained earnings
- * carries prior years; the current year sits in the ledger as income and
- * expense accounts that have not been closed off yet. So this computes the
- * period result and presents it inside equity, rather than showing a difference
- * at the bottom and calling it a rounding issue.
+ * in equity — profit is money the business owes its owners. So this computes the
+ * result and presents it inside equity, rather than showing a difference at the
+ * bottom and calling it a rounding issue.
+ *
+ * Earlier years count too. Until a year is closed its income and expenses stay
+ * in their own accounts, so its profit is brought forward here. Closing the year
+ * moves the same amount into Retained Earnings, and this line becomes nil by
+ * itself: either way it is counted once.
  */
 export const balanceSheetReport: ReportDefinition = {
   id: 'balance-sheet',
@@ -37,9 +40,10 @@ export const balanceSheetReport: ReportDefinition = {
     const rows = withActivity(await accountBalances(tx, params.companyId, { to: asOf }));
 
     // The current year's result, which has not yet been closed into equity.
-    const { profit } = await periodResult(tx, params.companyId, {
-      from: financialYearStart(asOf),
-      to: asOf,
+    const yearStart = financialYearStart(asOf);
+    const { profit } = await periodResult(tx, params.companyId, { from: yearStart, to: asOf });
+    const { profit: broughtForward } = await periodResult(tx, params.companyId, {
+      to: addDays(yearStart, -1),
     });
 
     const assets = rows.filter((r) => r.nature === 'asset');
@@ -48,7 +52,9 @@ export const balanceSheetReport: ReportDefinition = {
 
     const totalAssets = Money.sum(assets.map((r) => r.balance));
     const totalLiabilities = Money.sum(liabilities.map((r) => r.balance));
-    const totalEquity = Money.sum(equity.map((r) => r.balance)).plus(profit);
+    const totalEquity = Money.sum(equity.map((r) => r.balance))
+      .plus(broughtForward)
+      .plus(profit);
 
     const presented: Array<Record<string, unknown>> = [];
 
@@ -76,6 +82,13 @@ export const balanceSheetReport: ReportDefinition = {
     presented.push({ label: 'Equity', amount: null, kind: 'heading' });
     for (const row of equity) {
       presented.push({ label: `${row.code} · ${row.name}`, amount: row.balance.toString(), kind: 'line' });
+    }
+    if (!broughtForward.isZero()) {
+      presented.push({
+        label: `${broughtForward.isNegative() ? 'Loss' : 'Profit'} brought forward from earlier years`,
+        amount: broughtForward.toString(),
+        kind: 'line',
+      });
     }
     presented.push({
       label: profit.isNegative() ? 'Loss for the current period' : 'Profit for the current period',

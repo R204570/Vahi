@@ -1,0 +1,87 @@
+/* ===========================================================================
+   Stacked tables.
+
+   Seven columns do not fit a phone, and scrolling sideways to find out whether
+   an invoice was paid is worse than not having the column. Below the breakpoint
+   a `table[data-stack]` row becomes a small card:
+
+     title                aside        INV/25-26/0004      ₹17,800.00
+     subtitle              note        Sharma Traders        ● Posted
+     LABEL value    LABEL value        DATE 12 Jul 25     TAX 2,700.00
+
+   A cell says where it goes with `data-slot`; one with only a `data-label` is a
+   detail and falls in underneath. The markup stays a real table with explicit
+   ARIA roles, because changing `display` strips the implicit ones.
+
+   `screen` only: a printed invoice is always the full table.
+   =========================================================================== */
+
+.table-link { transition: color var(--duration-fast) var(--ease-out); }
+.table-link:hover { color: var(--accent); }
+
+@media screen and (max-width: 640px) {
+  table[data-stack],
+  table[data-stack] > tbody { display: block; }
+
+  table[data-stack] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table[data-stack] > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-8);
+    align-items: baseline;
+    padding: var(--space-7) var(--space-8);
+    border-bottom: var(--border-hairline) solid var(--rule);
+  }
+  table[data-stack] > tbody > tr:last-child { border-bottom: none; }
+
+  table[data-stack] > tbody > tr > td {
+    display: block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--text-12-5);
+    color: var(--ink-2);
+  }
+  table[data-stack] > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    margin-right: var(--space-4);
+    font-family: var(--font-mono);
+    font-size: var(--text-10);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+    color: var(--ink-3);
+  }
+
+  table[data-stack] > tbody > tr > td[data-slot='title'] {
+    grid-area: 1 / 1;
+    font-size: var(--text-14);
+    font-weight: var(--weight-medium);
+    color: var(--ink);
+  }
+  table[data-stack] > tbody > tr > td[data-slot='aside'] {
+    grid-area: 1 / 2;
+    text-align: right;
+    font-size: var(--text-14);
+    color: var(--ink);
+  }
+  table[data-stack] > tbody > tr > td[data-slot='subtitle'] { grid-area: 2 / 1; }
+  table[data-stack] > tbody > tr > td[data-slot='note'] { grid-area: 2 / 2; text-align: right; }
+  table[data-stack] > tbody > tr > td[data-slot='skip'] { display: none; }
+
+  /* The whole card opens the document, not just its number. */
+  table[data-stack] .table-link::after { content: ''; position: absolute; inset: 0; }
+  table[data-stack] > tbody > tr:has(.table-link):active { background: var(--surface-2); }
+}

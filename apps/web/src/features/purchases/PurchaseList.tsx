@@ -43,6 +43,7 @@ export function PurchaseList() {
       // The supplier's number leads, not ours: it is what appears on the paper
       // on the desk, and what GSTR-2B will be matched against.
       key: 'reference',
+      slot: 'title',
       header: 'Supplier bill',
       width: '20ch',
       // Their number is the handle people reach for on a bill, so it is what
@@ -61,6 +62,7 @@ export function PurchaseList() {
     },
     {
       key: 'party',
+      slot: 'subtitle',
       header: 'Supplier',
       render: (row) => row.party?.name ?? <span data-muted>No supplier</span>,
     },
@@ -73,6 +75,7 @@ export function PurchaseList() {
     },
     {
       key: 'total',
+      slot: 'aside',
       header: 'Total',
       numeric: true,
       width: '16ch',
@@ -80,6 +83,7 @@ export function PurchaseList() {
     },
     {
       key: 'status',
+      slot: 'note',
       header: 'Status',
       width: '18ch',
       render: (row) => (

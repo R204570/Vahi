@@ -40,6 +40,7 @@ interface PurchaseDetailData {
     discountAmount: string;
     taxableValue: string;
     gstRate: string;
+    itcEligible: boolean;
     taxes: Array<{ component: string; rate: string; amount: string }>;
   }>;
   journal: Array<{
@@ -84,7 +85,9 @@ export function PurchaseDetail() {
   if (isPending || !bill) {
     return (
       <Surface role="page">
-        <PageHeader title="Bill" />
+        <div className={styles.pageHead}>
+          <PageHeader title="Bill" />
+        </div>
         <Surface role="panel">
           <p className={styles.loading}>Loading…</p>
         </Surface>
@@ -95,18 +98,29 @@ export function PurchaseDetail() {
   const outstanding = MoneyValue.of(bill.outstanding);
   const isPaid = outstanding.isZero();
   const credit = inputCredit(bill);
+  // Only a bill is paid. A return or a debit note runs the other way.
+  const canPay = bill.kind === 'purchase_bill' && bill.status === 'posted' && !isPaid;
 
   return (
     <Surface role="page">
-      <PageHeader
-        title={bill.reference ? `Bill ${bill.reference}` : (bill.number ?? 'Draft bill')}
-        subtitle={`${bill.party?.name ?? 'No supplier'} · ${formatDate(bill.voucherDate)}`}
-        actions={
-          <Link to="/app/purchases">
-            <Button>Back</Button>
-          </Link>
-        }
-      />
+      <div className={styles.pageHead}>
+        <PageHeader
+          title={bill.reference ? `Bill ${bill.reference}` : (bill.number ?? 'Draft bill')}
+          subtitle={`${bill.party?.name ?? 'No supplier'} · ${formatDate(bill.voucherDate)}`}
+          actions={
+            <>
+              <Link to="/app/purchases">
+                <Button>Back</Button>
+              </Link>
+              {canPay && bill.party && (
+                <Link to="/app/payments/new" search={{ party: bill.party.id, bill: bill.id }}>
+                  <Button variant="primary">Pay this bill</Button>
+                </Link>
+              )}
+            </>
+          }
+        />
+      </div>
 
       <div className={styles.status}>
         <Badge tone={statusTone(bill.status)} dot>
@@ -184,44 +198,48 @@ export function PurchaseDetail() {
           </div>
         </section>
 
-        <table className={styles.lines}>
+        <table className={styles.lines} data-stack role="table">
           <caption className="sr-only">Bill lines</caption>
-          <thead>
-            <tr>
-              <th scope="col" className={styles.colNo}>#</th>
-              <th scope="col">Description</th>
-              <th scope="col" className={styles.colHsn}>HSN</th>
-              <th scope="col" className={styles.num}>Qty</th>
-              <th scope="col" className={styles.num}>Rate</th>
-              <th scope="col" className={styles.num}>Taxable</th>
-              <th scope="col" className={styles.num}>GST</th>
-              <th scope="col" className={styles.num}>Amount</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" className={styles.colNo}>#</th>
+              <th role="columnheader" scope="col">Description</th>
+              <th role="columnheader" scope="col" className={styles.colHsn}>HSN</th>
+              <th role="columnheader" scope="col" className={styles.num}>Qty</th>
+              <th role="columnheader" scope="col" className={styles.num}>Rate</th>
+              <th role="columnheader" scope="col" className={styles.num}>Taxable</th>
+              <th role="columnheader" scope="col" className={styles.num}>GST</th>
+              <th role="columnheader" scope="col" className={styles.num}>Amount</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {bill.lines.map((line) => {
               const tax = MoneyValue.sum(line.taxes.map((t) => MoneyValue.of(t.amount)));
               return (
-                <tr key={line.lineNo}>
-                  <td className={styles.colNo}>{line.lineNo}</td>
-                  <td>{line.description}</td>
-                  <td className={styles.colHsn}>{line.hsnCode ?? '—'}</td>
-                  <td className={styles.num}>{trimZeros(line.quantity)}</td>
-                  <td className={styles.num}>
+                <tr role="row" key={line.lineNo}>
+                  <td role="cell" data-slot="skip" className={styles.colNo}>{line.lineNo}</td>
+                  <td role="cell" data-slot="title">{line.description}</td>
+                  <td role="cell" data-label="HSN" className={styles.colHsn}>{line.hsnCode ?? '—'}</td>
+                  <td role="cell" data-label="Qty" className={styles.num}>{trimZeros(line.quantity)}</td>
+                  <td role="cell" data-label="Rate" className={styles.num}>
                     <Money value={line.rate} showCurrency={false} />
                   </td>
-                  <td className={styles.num}>
+                  <td role="cell" data-label="Taxable" className={styles.num}>
                     <Money value={line.taxableValue} showCurrency={false} />
                   </td>
-                  <td className={styles.num}>
+                  <td role="cell" data-label="GST" className={styles.num}>
                     {trimZeros(line.gstRate)}%
                     <span className={styles.taxAmount}>
                       <Money value={tax.toString()} showCurrency={false} />
                     </span>
                   </td>
-                  <td className={styles.num}>
+                  <td role="cell" data-slot="aside" className={styles.num}>
                     <Money
-                      value={MoneyValue.of(line.taxableValue).plus(tax).toString()}
+                      value={
+                        bill.isReverseCharge
+                          ? line.taxableValue
+                          : MoneyValue.of(line.taxableValue).plus(tax).toString()
+                      }
                       showCurrency={false}
                     />
                   </td>
@@ -238,13 +256,17 @@ export function PurchaseDetail() {
               <TotalLine label="Discount" value={`-${bill.discountTotal}`} />
             )}
             {taxSummary(bill).map(([component, amount]) => (
-              <TotalLine key={component} label={component.toUpperCase()} value={amount} />
+              <TotalLine
+                key={component}
+                label={`${component.toUpperCase()}${bill.isReverseCharge ? ' · paid by you, not the supplier' : ''}`}
+                value={amount}
+              />
             ))}
             {Number(bill.roundOff) !== 0 && <TotalLine label="Round off" value={bill.roundOff} />}
           </dl>
 
           <div className={styles.grand}>
-            <span>Total</span>
+            <span>{bill.isReverseCharge ? 'Payable to supplier' : 'Total'}</span>
             <Money value={bill.grandTotal} size="display" />
           </div>
         </div>
@@ -354,7 +376,8 @@ function TotalLine({ label, value }: { readonly label: string; readonly value: s
 function inputCredit(bill: PurchaseDetailData): string {
   if (!bill.isReverseCharge && !bill.party?.gstin) return '0';
 
-  const claimable = bill.lines.flatMap((line) =>
+  // GST the law blocks was added to the cost when the bill posted.
+  const claimable = bill.lines.filter((line) => line.itcEligible).flatMap((line) =>
     line.taxes
       .filter((tax) => tax.component !== 'cess')
       .map((tax) => MoneyValue.of(tax.amount)),

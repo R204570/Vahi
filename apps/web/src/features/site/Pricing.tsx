@@ -13,15 +13,25 @@ import styles from './Pricing.module.css';
  * disputed later. Yearly is billed yearly rather than "monthly, billed
  * annually", because the second phrasing is how you lose an accountant's trust
  * on the first screen.
+ *
+ * Billing is not built, and neither is much of what the higher plans describe.
+ * So the page says it is a plan, and anything not in `BUILT` is marked as
+ * coming. Add a feature to that set when it ships, not before.
  */
+const BUILT: ReadonlySet<string> = new Set([
+  'GST invoices',
+  'Purchase bills and input credit',
+  'GSTR-1 and 3B preparation',
+  'Fixed assets and depreciation',
+]);
+
 interface Plan {
   readonly id: string;
   readonly name: string;
-  /** null means "priced by conversation" — the practice tier. */
+  /** null means the price is not decided — the practice tier. */
   readonly monthly: number | null;
   readonly yearly: number | null;
   readonly line: string;
-  readonly highlight?: boolean;
   readonly limits: readonly string[];
   readonly features: readonly string[];
 }
@@ -34,7 +44,7 @@ const PLANS: readonly Plan[] = [
     yearly: 4990,
     line: 'A proprietor doing their own billing.',
     limits: ['1 company', '1 GSTIN', '2 users', '500 documents a month'],
-    features: ['Invoices and credit notes', 'Purchase bills and ITC', 'GSTR-1 and 3B preparation', 'Bank import'],
+    features: ['GST invoices', 'Purchase bills and input credit', 'GSTR-1 and 3B preparation', 'Bank import'],
   },
   {
     id: 'business',
@@ -42,7 +52,6 @@ const PLANS: readonly Plan[] = [
     monthly: 1499,
     yearly: 14990,
     line: 'A growing firm with someone on the books.',
-    highlight: true,
     limits: ['3 companies', '3 GSTINs', '10 users', 'Unlimited documents'],
     features: [
       'Everything in Solo',
@@ -89,13 +98,13 @@ export function Pricing() {
   return (
     <SiteShell>
       <section className={styles.head}>
-        <div className="site-wrap">
-          <p className="site-eyebrow">Pricing</p>
+        <div className="site-wrap" data-enter>
+          <p className="site-eyebrow">Planned pricing</p>
           <h1 className="site-h1">Priced per company, not per invoice.</h1>
           <p className="site-lead">
-            Billing software that charges by document penalises you for growing.
-            Every plan below has a document allowance you will not think about
-            after the first month.
+            These are the plans we intend to offer. Billing is not switched on, so
+            nothing is charged today, and every account gets everything built so
+            far. Features marked &ldquo;coming&rdquo; are not available yet.
           </p>
 
           <div className={styles.toggle} role="group" aria-label="Billing period">
@@ -114,15 +123,13 @@ export function Pricing() {
         <div className="site-wrap">
           <div className={styles.plans}>
             {PLANS.map((plan) => (
-              <article key={plan.id} className={styles.plan} data-highlight={plan.highlight || undefined}>
-                {plan.highlight && <span className={styles.badge}>Most chosen</span>}
-
+              <article key={plan.id} className={styles.plan}>
                 <h2 className={styles.planName}>{plan.name}</h2>
                 <p className={styles.planLine}>{plan.line}</p>
 
                 <div className={styles.price}>
                   {plan.monthly === null ? (
-                    <span className={styles.custom}>Talk to us</span>
+                    <span className={styles.custom}>Not priced yet</span>
                   ) : (
                     <>
                       <span className={styles.currency}>₹</span>
@@ -133,12 +140,10 @@ export function Pricing() {
                     </>
                   )}
                 </div>
-                <p className={styles.tax}>Plus 18% GST</p>
+                <p className={styles.tax}>{plan.monthly === null ? 'Planned' : 'Planned · plus 18% GST'}</p>
 
                 <Link to="/sign-up">
-                  <Button variant={plan.highlight ? 'primary' : 'default'} fullWidth>
-                    {plan.monthly === null ? 'Book a call' : 'Start free'}
-                  </Button>
+                  <Button fullWidth>Start free</Button>
                 </Link>
 
                 <ul className={styles.limits}>
@@ -148,12 +153,21 @@ export function Pricing() {
                 </ul>
 
                 <ul className={styles.features}>
-                  {plan.features.map((feature) => (
-                    <li key={feature}>
-                      <Icons.check size={13} />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
+                  {plan.features.map((feature) =>
+                    feature.startsWith('Everything in') ? (
+                      <li key={feature}>{feature}, plus</li>
+                    ) : BUILT.has(feature) ? (
+                      <li key={feature}>
+                        <Icons.check size={13} />
+                        <span>{feature}</span>
+                      </li>
+                    ) : (
+                      <li key={feature} data-coming>
+                        <span>{feature}</span>
+                        <span className={styles.coming}>Coming</span>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </article>
             ))}
@@ -163,25 +177,22 @@ export function Pricing() {
 
       <section className="site-section">
         <div className="site-wrap">
-          <h2 className="site-h2">Questions people actually ask</h2>
+          <h2 className="site-h2">Straight answers</h2>
           <div className={styles.faq}>
-            <Faq q="What happens if I go over the document allowance?">
-              Nothing breaks. You keep invoicing and we tell you, and if it keeps
-              happening we will suggest the next plan. Blocking someone from
-              raising an invoice because of a billing threshold would be an
-              indefensible way to treat a customer.
+            <Faq q="What does Vahi cost today?">
+              Nothing. There is no billing in Vahi yet, so no card is asked for
+              and no plan has to be chosen.
             </Faq>
             <Faq q="Can I import from Tally?">
-              Yes — a `.900` or `.tsf` backup, in one step, on every plan
-              including the free trial. Migration is not an upsell.
+              Not yet. For now, customers, suppliers and items are added by hand.
             </Faq>
-            <Faq q="Do auditor seats count towards the user limit?">
-              No. A read-only auditor is free on every plan. Charging for the
-              person who checks your books is a bad incentive.
+            <Faq q="Can my accountant have their own login?">
+              Not yet. Each account has one user today. Your accountant can work
+              from the reports, which download as CSV.
             </Faq>
-            <Faq q="What happens to my data if I leave?">
-              You export it — documents, ledgers and the audit trail — in a form
-              another system can read. It is your ledger. We hold a copy.
+            <Faq q="Can I get my data out?">
+              Every report downloads as CSV and every invoice prints from your
+              browser. A single export of everything is not built yet.
             </Faq>
           </div>
         </div>

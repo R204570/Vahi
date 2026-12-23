@@ -60,6 +60,7 @@
   border-radius: var(--radius-sm);
   font-size: 13.5px;
   color: var(--ink-2);
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .links a:hover { background: var(--paper); color: var(--ink); }
 .links a[data-active='true'] { color: var(--navy); font-weight: var(--weight-medium); background: var(--paper); }
@@ -74,7 +75,7 @@
 }
 .signIn:hover { color: var(--navy); background: var(--paper); }
 
-.menuToggle { display: none; color: var(--ink-2); padding: var(--space-3); }
+.menuToggle { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: calc(var(--space-6) * -1); color: var(--ink-2); }
 
 @media (max-width: 780px) {
   .links, .cta { display: none; }
@@ -86,8 +87,9 @@
   border-top: var(--border-hairline) solid var(--rule);
   padding: var(--space-5) var(--site-gutter);
   background: var(--bg);
+  animation: var(--enter-drop);
 }
-.mobileMenu a { padding: var(--space-5) 0; font-size: var(--text-14); color: var(--ink); }
+.mobileMenu a { padding: var(--space-6) 0; font-size: var(--text-14); color: var(--ink); }
 .mobileMenu a + a { border-top: var(--border-hairline) solid var(--rule); }
 
 .footer {
@@ -97,7 +99,7 @@
   margin-top: auto;
 }
 
-.footerGrid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: var(--space-12); }
+.footerGrid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--space-12); }
 @media (max-width: 780px) { .footerGrid { grid-template-columns: 1fr 1fr; } }
 
 .footerBlurb {
@@ -125,3 +127,6 @@
 }
 
 .footerNote { font-family: var(--font-mono); letter-spacing: var(--tracking-wide); }
+
+/* The bar holds still while pages change beneath it. */
+.nav { view-transition-name: site-nav; }
