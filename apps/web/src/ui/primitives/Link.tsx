@@ -23,6 +23,7 @@ import type { ReactNode } from 'react';
  */
 export interface LinkProps {
   readonly to: string;
+  readonly search?: Record<string, string>;
   readonly children?: ReactNode;
   readonly className?: string;
   readonly onClick?: () => void;

@@ -2,6 +2,7 @@ import { Controller, Get, NotFoundException, Param, Query, Res } from '@nestjs/c
 import type { Response } from 'express';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { NotFoundError, UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
+import { toCsv } from '../../../kernel/http/csv.js';
 import { RequirePermission } from '../../../kernel/http/auth.guard.js';
 import { currentPrincipal } from '../../../kernel/http/request-context.js';
 import { ReportRegistry } from '../../../kernel/registry/report.registry.js';
@@ -84,11 +85,6 @@ export class ReportController {
       report.run(tx, { ...query, companyId: principal.companyId! }),
     );
 
-    const header = result.columns.map((c) => csvCell(c.header)).join(',');
-    const body = result.rows
-      .map((row) => result.columns.map((c) => csvCell(String(row[c.key] ?? ''))).join(','))
-      .join('\n');
-
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
@@ -96,7 +92,7 @@ export class ReportController {
     );
     res.setHeader('X-Row-Count', String(result.rows.length));
 
-    return `${header}\n${body}\n`;
+    return toCsv(result.columns, result.rows);
   }
 
   private principal() {
@@ -105,18 +101,4 @@ export class ReportController {
     if (!principal.companyId) throw new NotFoundError('No company is selected');
     return principal;
   }
-}
-
-/**
- * RFC 4180 quoting.
- *
- * The leading-character guard is not decoration: a cell beginning `=`, `+`, `-`
- * or `@` is executed as a formula when the file is opened in Excel, which turns
- * a party name someone else controls into code running on an accountant's
- * machine. Prefixing a tab neutralises it while leaving the value readable.
- */
-function csvCell(value: string): string {
-  const dangerous = /^[=+\-@\t\r]/.test(value);
-  const escaped = (dangerous ? `\t${value}` : value).replace(/"/g, '""');
-  return /[",\n\r]/.test(escaped) ? `"${escaped}"` : escaped;
 }

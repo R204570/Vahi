@@ -22,6 +22,7 @@ import type { Request, Response } from 'express';
 import { APP_CONFIG, type AppConfig } from '../../../kernel/config/env.js';
 import { Inject } from '@nestjs/common';
 import { PrismaService } from '../../../kernel/db/prisma.service.js';
+import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
 import { UnauthenticatedError } from '../../../kernel/errors/domain-error.js';
 import {
   ACCESS_COOKIE,
@@ -46,6 +47,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
+    private readonly db: TenantDb,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
     private readonly reset: PasswordResetService,
   ) {}
@@ -211,23 +213,32 @@ export class AuthController {
         where: { id: principal.organizationId },
         select: { legalName: true },
       }),
-      this.prisma.company.findMany({
-        where: { organizationId: principal.organizationId, archivedAt: null },
-        orderBy: { createdAt: 'asc' },
-        select: {
-          id: true,
-          legalName: true,
-          tradeName: true,
-          entityType: true,
-          booksBeginOn: true,
-          branding: true,
-          gstRegistrations: {
-            where: { isPrimary: true },
-            select: { gstin: true, stateCode: true },
-            take: 1,
-          },
+      // Scoped, or row-level security returns no companies at all.
+      this.db.withScope(
+        {
+          organizationId: principal.organizationId,
+          companyId: principal.companyId,
+          userId: principal.userId,
         },
-      }),
+        (tx) =>
+          tx.company.findMany({
+            where: { organizationId: principal.organizationId, archivedAt: null },
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              legalName: true,
+              tradeName: true,
+              entityType: true,
+              booksBeginOn: true,
+              branding: true,
+              gstRegistrations: {
+                where: { isPrimary: true },
+                select: { gstin: true, stateCode: true },
+                take: 1,
+              },
+            },
+          }),
+      ),
     ]);
 
     return {

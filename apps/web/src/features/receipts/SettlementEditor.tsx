@@ -1,14 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
 import { Money as MoneyValue, todayInIst } from '@vahi/contracts';
 import { useEffect, useMemo, useState } from 'react';
 import { useKeys, useSession } from '../../app/session.tsx';
 import { api, ApiError } from '../../lib/api.ts';
+import { queryClient } from '../../lib/query.ts';
 import { Button } from '../../ui/primitives/Button.tsx';
 import { Field, SelectField } from '../../ui/primitives/Field.tsx';
 import { Money } from '../../ui/primitives/Money.tsx';
 import { PageHeader } from '../../ui/primitives/PageHeader.tsx';
 import { Surface } from '../../ui/primitives/Surface.tsx';
+import { DIRECTIONS, type SettlementKind } from './directions.ts';
 import styles from './Receipts.module.css';
 
 interface PartyOption {
@@ -33,24 +35,42 @@ interface OutstandingDoc {
   overdueDays: number;
 }
 
+/** What the server accepts as an amount. */
+const AMOUNT = /^\d+(\.\d{1,4})?$/;
+
+/** Half-typed input counts as nothing, so the page survives every keystroke. */
+const parse = (value: string | undefined): MoneyValue =>
+  value && AMOUNT.test(value) ? MoneyValue.of(value) : MoneyValue.zero();
+
+/** 5000.0000 is how the server stores it, not how anyone types it. */
+const plain = (value: string): string => value.replace(/\.0+$|(\.\d*?)0+$/, '$1');
+
+export const ReceiptEditor = () => <SettlementEditor kind="receipt" />;
+export const PaymentEditor = () => <SettlementEditor kind="payment" />;
+
 /**
- * Recording money received.
+ * Recording money moving, in either direction.
  *
- * The screen is built around one decision — which invoices this clears — and
+ * The screen is built around one decision — which documents this clears — and
  * it makes the common case free: entering an amount applies it oldest-first,
  * which is how money is actually applied and how ageing stays truthful. The
  * user can override any line.
  *
  * Applying nothing is allowed. Money arrives before anyone knows what it is for,
  * and forcing an allocation would mean inventing one.
+ *
+ * Opened from a bill (`?party=…&bill=…`), it starts with that bill's balance
+ * and puts it first: the user has already said which one they are paying.
  */
-export function ReceiptEditor() {
+function SettlementEditor({ kind }: { readonly kind: SettlementKind }) {
+  const copy = DIRECTIONS[kind];
+  const from = useSearch({ strict: false }) as { party?: string; bill?: string };
   const keys = useKeys();
   const router = useRouter();
   const { context } = useSession();
   const companyId = context?.activeCompanyId ?? null;
 
-  const [partyId, setPartyId] = useState('');
+  const [partyId, setPartyId] = useState(from.party ?? '');
   const [bankAccountId, setBankAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [voucherDate, setVoucherDate] = useState(todayInIst());
@@ -59,8 +79,8 @@ export function ReceiptEditor() {
   const [errors, setErrors] = useState<Record<string, string[]>>({});
 
   const { data: parties } = useQuery({
-    queryKey: keys.parties({ role: 'customer' }),
-    queryFn: () => api.get<{ items: PartyOption[] }>('/parties', { role: 'customer', limit: 200 }),
+    queryKey: keys.parties({ role: copy.partyRole }),
+    queryFn: () => api.get<{ items: PartyOption[] }>('/parties', { role: copy.partyRole, limit: 200 }),
     enabled: Boolean(companyId),
   });
 
@@ -71,10 +91,11 @@ export function ReceiptEditor() {
   });
 
   const { data: outstanding } = useQuery({
-    queryKey: [...keys.scope, 'outstanding', partyId],
+    queryKey: [...keys.scope, 'outstanding', kind, partyId],
     queryFn: () =>
       api.get<{ documents: OutstandingDoc[]; totalOutstanding: string }>(
         `/receipts/outstanding/${partyId}`,
+        { kind },
       ),
     enabled: Boolean(partyId),
   });
@@ -92,10 +113,19 @@ export function ReceiptEditor() {
     (fy) => voucherDate >= fy.startsOn.slice(0, 10) && voucherDate <= fy.endsOn.slice(0, 10),
   );
 
+  // Seeds the amount once the bill's balance is known, and never again: after
+  // that the figure belongs to the user.
+  const chosenBalance = outstanding?.documents.find((d) => d.id === from.bill)?.outstanding;
+  useEffect(() => {
+    if (chosenBalance) setAmount((current) => current || plain(chosenBalance));
+  }, [chosenBalance]);
+
   /**
    * Oldest first. Not a preference — applying June before April produces an
    * ageing profile that does not match the cash, and the difference is only
    * noticed at the quarter end.
+   *
+   * The one exception is a bill the user came here to pay.
    */
   useEffect(() => {
     if (!outstanding?.documents.length || !amount) {
@@ -103,29 +133,35 @@ export function ReceiptEditor() {
       return;
     }
 
-    let remaining = MoneyValue.of(amount || '0');
+    let remaining = parse(amount);
     const next: Record<string, string> = {};
 
-    for (const doc of outstanding.documents) {
+    const ordered = [
+      ...outstanding.documents.filter((d) => d.id === from.bill),
+      ...outstanding.documents.filter((d) => d.id !== from.bill),
+    ];
+
+    for (const doc of ordered) {
       if (!remaining.isPositive()) break;
       const due = MoneyValue.of(doc.outstanding);
       const take = remaining.lessThan(due) ? remaining : due;
-      next[doc.id] = take.toString();
+      next[doc.id] = plain(take.toString());
       remaining = remaining.minus(take);
     }
     setApplied(next);
-  }, [outstanding, amount]);
+  }, [outstanding, amount, from.bill]);
 
   const totalApplied = useMemo(
-    () => MoneyValue.sum(Object.values(applied).map((v) => MoneyValue.of(v || '0'))),
+    () => MoneyValue.sum(Object.values(applied).map(parse)),
     [applied],
   );
-  const unapplied = amount ? MoneyValue.of(amount).minus(totalApplied) : MoneyValue.zero();
+  const unapplied = parse(amount).minus(totalApplied);
+  const badLine = Object.values(applied).some((value) => value && !AMOUNT.test(value));
 
   const post = useMutation({
     mutationFn: () =>
       api.post<{ number: string; allocated: string; unapplied: string }>('/receipts', {
-        kind: 'receipt',
+        kind,
         financialYearId: financialYear?.id,
         voucherDate,
         partyId,
@@ -133,25 +169,30 @@ export function ReceiptEditor() {
         amount,
         reference: reference || null,
         allocations: Object.entries(applied)
-          .filter(([, value]) => Number(value) > 0)
+          .filter(([, value]) => parse(value).isPositive())
           .map(([voucherId, value]) => ({ voucherId, amount: value })),
       }),
-    onSuccess: () => router.navigate({ to: '/app/receipts' as never }),
+    onSuccess: async () => {
+      // Money moves the bill, the statement and the reports all at once.
+      await queryClient.invalidateQueries({ queryKey: keys.scope });
+      await router.navigate({ to: copy.path as never });
+    },
     onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
   });
 
   const problems: string[] = [];
-  if (!partyId) problems.push('Choose the customer this money came from.');
-  if (!bankAccountId) problems.push('Choose the account the money went into.');
-  if (!amount || Number(amount) <= 0) problems.push('Enter an amount greater than zero.');
-  if (unapplied.isNegative()) problems.push('You have applied more than the receipt is worth.');
+  if (!partyId) problems.push(copy.chooseParty);
+  if (!bankAccountId) problems.push(copy.chooseAccount);
+  if (!parse(amount).isPositive()) problems.push('Enter an amount greater than zero, like 1500.50.');
+  if (badLine) problems.push('One of the applied amounts is not a valid figure.');
+  if (unapplied.isNegative()) problems.push(`You have applied more than the ${kind} is worth.`);
   if (!financialYear) problems.push('That date falls outside any open financial year.');
 
   return (
     <Surface role="page">
       <PageHeader
-        title="Record a receipt"
-        subtitle="Money in, and the invoices it clears"
+        title={copy.newTitle}
+        subtitle={copy.newSubtitle}
         actions={
           <>
             <Button onClick={() => router.history.back()}>Cancel</Button>
@@ -161,7 +202,7 @@ export function ReceiptEditor() {
               disabled={problems.length > 0}
               onClick={() => post.mutate()}
             >
-              Post receipt
+              {copy.post}
             </Button>
           </>
         }
@@ -172,13 +213,13 @@ export function ReceiptEditor() {
           <Surface role="panel">
             <div className={styles.header}>
               <SelectField
-                label="Received from"
+                label={copy.partyLabel}
                 required
                 value={partyId}
                 onChange={(e) => setPartyId(e.target.value)}
                 errors={errors.partyId}
               >
-                <option value="">Choose a customer…</option>
+                <option value="">{copy.partyPlaceholder}</option>
                 {parties?.items.map((party) => (
                   <option key={party.id} value={party.id}>
                     {party.name}
@@ -187,11 +228,11 @@ export function ReceiptEditor() {
               </SelectField>
 
               <SelectField
-                label="Into"
+                label={copy.accountLabel}
                 required
                 value={bankAccountId}
                 onChange={(e) => setBankAccountId(e.target.value)}
-                hint="The bank or cash account the money reached."
+                hint={copy.accountHint}
                 errors={errors.bankAccountId}
               >
                 <option value="">Choose an account…</option>
@@ -225,7 +266,7 @@ export function ReceiptEditor() {
                 label="Reference"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                hint="Cheque number, UTR, or however it arrived."
+                hint={copy.referenceHint}
               />
             </div>
           </Surface>
@@ -234,45 +275,45 @@ export function ReceiptEditor() {
             <Surface role="table-card">
               <Surface role="toolbar">
                 <span className={styles.toolbarLabel}>
-                  Outstanding · applied oldest first
+                  {copy.outstandingLabel}
                 </span>
               </Surface>
 
               {outstanding?.documents.length === 0 ? (
                 <div className={styles.settled}>
-                  <p>Nothing outstanding for this customer.</p>
+                  <p>{copy.nothingOutstanding}</p>
                   <p className={styles.settledHint}>
-                    The receipt will be recorded on account and can be applied later.
+                    The {kind} will be recorded on account and can be applied later.
                   </p>
                 </div>
               ) : (
-                <table className={styles.docs}>
+                <table className={styles.docs} data-stack role="table">
                   <caption className="sr-only">Outstanding documents</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Document</th>
-                      <th scope="col">Date</th>
-                      <th scope="col">Due</th>
-                      <th scope="col" className={styles.num}>Outstanding</th>
-                      <th scope="col" className={styles.num}>Apply</th>
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">Document</th>
+                      <th role="columnheader" scope="col">Date</th>
+                      <th role="columnheader" scope="col">Due</th>
+                      <th role="columnheader" scope="col" className={styles.num}>Outstanding</th>
+                      <th role="columnheader" scope="col" className={styles.num}>Apply</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {outstanding?.documents.map((doc) => (
-                      <tr key={doc.id}>
-                        <td data-numeric>{doc.number ?? '—'}</td>
-                        <td data-numeric>{doc.voucherDate}</td>
-                        <td>
+                      <tr role="row" key={doc.id}>
+                        <td role="cell" data-slot="title" data-numeric>{doc.number ?? '—'}</td>
+                        <td role="cell" data-slot="subtitle" data-numeric>{doc.voucherDate}</td>
+                        <td role="cell" data-slot="note" data-label={doc.overdueDays > 0 ? undefined : 'Due'}>
                           {doc.overdueDays > 0 ? (
                             <span className={styles.overdue}>{doc.overdueDays}d overdue</span>
                           ) : (
                             <span data-muted>{doc.dueDate ?? '—'}</span>
                           )}
                         </td>
-                        <td className={styles.num}>
+                        <td role="cell" data-slot="aside" className={styles.num}>
                           <Money value={doc.outstanding} showCurrency={false} />
                         </td>
-                        <td className={styles.num}>
+                        <td role="cell" data-label="Apply" className={`${styles.num} ${styles.applyCell}`}>
                           <input
                             className={styles.apply}
                             value={applied[doc.id] ?? ''}
@@ -295,11 +336,11 @@ export function ReceiptEditor() {
 
         <aside className={styles.side}>
           <Surface role="panel" className={styles.summary}>
-            <h2 className={styles.summaryTitle}>This receipt</h2>
+            <h2 className={styles.summaryTitle}>This {kind}</h2>
 
             <div className={styles.row}>
-              <span>Received</span>
-              <Money value={amount || '0'} showCurrency={false} />
+              <span>{copy.moved}</span>
+              <Money value={parse(amount).toString()} showCurrency={false} />
             </div>
             <div className={styles.row}>
               <span>Applied</span>
@@ -313,7 +354,7 @@ export function ReceiptEditor() {
 
             <p className={styles.note}>
               {unapplied.isPositive()
-                ? 'Money on account is received and not yet attributed to an invoice. It can be applied at any time without touching the ledger.'
+                ? copy.onAccountNote
                 : 'Every rupee is attributed to a document.'}
             </p>
           </Surface>

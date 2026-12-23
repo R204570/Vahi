@@ -152,3 +152,10 @@
   text-align: center;
   margin: 0;
 }
+
+/* Last, so it wins over the rules above. */
+@media (max-width: 640px) {
+  .head { gap: var(--space-5) var(--space-8); padding: var(--space-6) var(--space-9); }
+  .steps { gap: var(--space-6); flex-wrap: wrap; }
+  .panel { padding: var(--space-10) var(--space-7); }
+}

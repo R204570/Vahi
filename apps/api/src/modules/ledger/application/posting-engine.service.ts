@@ -1,7 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Money } from '@vahi/contracts';
+import { Money, toIsoDate } from '@vahi/contracts';
 import { Prisma } from '../../../../generated/prisma/index.js';
-import { UnbalancedVoucherError, ValidationError } from '../../../kernel/errors/domain-error.js';
+import {
+  ConflictError,
+  NotFoundError,
+  PeriodLockedError,
+  UnbalancedVoucherError,
+  ValidationError,
+} from '../../../kernel/errors/domain-error.js';
 import type { TenantClient } from '../../../kernel/db/tenant-db.service.js';
 import { EVENTS, OutboxService } from '../../../kernel/outbox/outbox.service.js';
 import {
@@ -18,6 +24,7 @@ import type {
   LedgerPort,
   PostVoucherInput,
   PostedVoucher,
+  ReverseVoucherInput,
 } from '../contracts/ledger.port.js';
 import { ChartOfAccountsResolver } from '../infrastructure/chart-of-accounts.resolver.js';
 import { NumberAllocator } from '../infrastructure/number-allocator.js';
@@ -59,6 +66,7 @@ export class PostingEngine implements LedgerPort {
       // that names the actual problem saves a round trip.
       throw new ValidationError(issues.map((i) => i.message).join(' '), errors);
     }
+    await this.assertOpen(tx, draft.companyId, draft.voucherDate);
 
     // 2 — resolve the company's chart of accounts once.
     const accounts = await this.accounts.resolve(tx, draft.companyId, draft.partyId ?? null);
@@ -159,6 +167,61 @@ export class PostingEngine implements LedgerPort {
     };
   }
 
+  async reverse(tx: TenantClient, input: ReverseVoucherInput): Promise<PostedVoucher> {
+    const original = await tx.voucher.findFirst({
+      where: { id: input.voucherId, status: 'posted' },
+      select: {
+        id: true,
+        companyId: true,
+        branchId: true,
+        financialYearId: true,
+        kind: true,
+        number: true,
+        voucherDate: true,
+        journalLines: { orderBy: { lineNo: 'asc' } },
+      },
+    });
+    if (!original) throw new NotFoundError('That entry');
+    await this.assertOpen(tx, original.companyId, toIsoDate(original.voucherDate));
+
+    if (this.voucherTypes.require(original.kind).taxProfile !== 'none') {
+      throw new ConflictError(
+        `${original.number} carries tax. Undo it with a credit or debit note, so the return shows it.`,
+      );
+    }
+    const already = await tx.voucher.findFirst({
+      where: { reversalOfId: original.id },
+      select: { number: true },
+    });
+    if (already) {
+      throw new ConflictError(`${original.number} has already been undone by ${already.number}.`);
+    }
+
+    return this.post(tx, {
+      actorId: input.actorId,
+      draft: {
+        kind: original.kind,
+        companyId: original.companyId,
+        branchId: original.branchId,
+        financialYearId: original.financialYearId,
+        // The same day, so any period that included the entry includes its undoing.
+        voucherDate: original.voucherDate.toISOString().slice(0, 10),
+        reference: original.number,
+        narration: input.narration,
+        reversalOfId: original.id,
+        lines: [],
+        postings: original.journalLines.map((line) => ({
+          accountId: line.accountId,
+          partyId: line.partyId,
+          costCentreId: line.costCentreId,
+          ...(line.debit.isZero()
+            ? { debit: line.credit.toString() }
+            : { credit: line.debit.toString() }),
+        })),
+      },
+    });
+  }
+
   async saveDraft(tx: TenantClient, input: PostVoucherInput): Promise<{ id: string }> {
     const { draft, actorId } = input;
     const type = this.voucherTypes.require(draft.kind);
@@ -242,6 +305,16 @@ export class PostingEngine implements LedgerPort {
     };
   }
 
+  /**
+   * The database refuses this too, and is the guarantee. Asking first turns a
+   * constraint failure into a sentence somebody can act on.
+   */
+  private async assertOpen(tx: TenantClient, companyId: string, date: string): Promise<void> {
+    if (await this.isPeriodLocked(tx, companyId, date)) {
+      throw new PeriodLockedError(date, 'its GST return is filed');
+    }
+  }
+
   async isPeriodLocked(tx: TenantClient, companyId: string, date: string): Promise<boolean> {
     const lock = await tx.periodLock.findFirst({
       where: {
@@ -274,13 +347,23 @@ export class PostingEngine implements LedgerPort {
        * the other, so halving reported it as worth half the money that arrived
        * — and every allocation against it was then refused as over-applied.
        *
-       * Summing one side is correct for both shapes.
+       * Summing one side is correct for both shapes — but it must be whichever
+       * side the caller actually supplied. A receipt supplies its bank leg as a
+       * debit (money in); a payment supplies the same leg as a credit (money
+       * out). Summing debits alone valued every supplier payment at nil, so no
+       * allocation against a bill could ever succeed.
        */
-      const total = Money.sum(
-        (draft.postings ?? [])
-          .filter((p) => p.debit && Number(p.debit) > 0)
-          .map((p) => Money.of(p.debit!)),
-      );
+      const sideTotal = (side: 'debit' | 'credit') =>
+        Money.sum(
+          (draft.postings ?? [])
+            .filter((posting) => posting[side] && !Money.of(posting[side]!).isZero())
+            .map((posting) => Money.of(posting[side]!)),
+        );
+
+      // Equal when the caller supplies a whole balanced journal, so either
+      // answers; one is nil when the draft is the single leg of a settlement.
+      const debits = sideTotal('debit');
+      const total = debits.isZero() ? sideTotal('credit') : debits;
       return {
         draft,
         accounts,
@@ -324,16 +407,35 @@ export class PostingEngine implements LedgerPort {
 
     const taxAccounts = taxProfile === 'outward' ? accounts.taxOutput : accounts.taxInput;
 
-    const taxes: ComputedTax[] = computed.lines.map((line) => ({
-      lineNo: line.lineNo,
-      taxableValue: line.taxableValue,
-      components: line.components.map((c) => ({
-        component: c.component,
-        rate: c.rate,
-        amount: c.amount,
-        accountId: taxAccounts[c.component],
-      })),
-    }));
+    const draftLines = new Map(draft.lines.map((line) => [line.lineNo, line]));
+
+    const taxes: ComputedTax[] = computed.lines.map((line) => {
+      const source = draftLines.get(line.lineNo);
+      // Credit the law withholds is not an asset; it is part of the cost, and
+      // lands wherever the rest of the line did.
+      const costAccount =
+        taxProfile === 'inward' && source?.itcEligible === false
+          ? (source.ledgerAccountId ?? accounts.purchases)
+          : null;
+      return {
+        lineNo: line.lineNo,
+        taxableValue: line.taxableValue,
+        components: line.components.map((c) => ({
+          component: c.component,
+          rate: c.rate,
+          amount: c.amount,
+          accountId: costAccount ?? taxAccounts[c.component],
+        })),
+      };
+    });
+
+    /**
+     * What an inward reverse-charge bill is worth is what the supplier is owed:
+     * the taxable value, unrounded, because they charge no tax. Including our
+     * own tax here made the bill look larger than the payable the journal books,
+     * and paying it off meant overpaying the supplier by the GST.
+     */
+    const payableOnly = taxProfile === 'inward' && supply.isReverseCharge;
 
     return {
       draft,
@@ -343,8 +445,10 @@ export class PostingEngine implements LedgerPort {
       discountTotal: computed.discountTotal,
       taxTotal: computed.taxTotal,
       cessTotal: computed.cessTotal,
-      roundOff: computed.roundOff,
-      grandTotal: computed.grandTotal,
+      roundOff: payableOnly ? Money.zero() : computed.roundOff,
+      grandTotal: payableOnly
+        ? Money.sum(taxes.map((t) => t.taxableValue))
+        : computed.grandTotal,
     };
   }
 
@@ -393,6 +497,7 @@ export class PostingEngine implements LedgerPort {
           godownId: line.godownId ?? null,
           costCentreId: line.costCentreId ?? null,
           ledgerAccountId: line.ledgerAccountId ?? null,
+          itcEligible: line.itcEligible ?? true,
         },
         select: { id: true },
       });

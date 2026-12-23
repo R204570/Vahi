@@ -8,6 +8,8 @@
 
 .kpiValue { display: block; min-height: var(--text-34); }
 
+@media screen and (max-width: 640px) { .kpiValue { min-height: 0; } }
+
 .kpiSkeleton {
   display: block;
   width: 60%;

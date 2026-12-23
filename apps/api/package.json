@@ -14,8 +14,8 @@
     "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "db:studio": "dotenv -e ../../.env -- prisma studio",
     "db:drift": "dotenv -e ../../.env -- prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code",
-    "verify:invariants": "psql -U postgres -h localhost -p 5432 -d vahi -f scripts/verify-invariants.sql",
-    "verify:rls": "psql -U postgres -h localhost -p 5432 -d vahi -f scripts/verify-rls.sql",
+    "verify:invariants": "dotenv -e ../../.env -- node scripts/verify.mjs scripts/verify-invariants.sql",
+    "verify:rls": "dotenv -e ../../.env -- node scripts/verify.mjs scripts/verify-rls.sql",
     "smoke": "bash scripts/smoke.sh",
     "db:test:setup": "dotenv -e ../../.env -- node scripts/setup-test-db.mjs"
   },

@@ -51,25 +51,6 @@
   display: grid;
   gap: var(--space-6);
 }
-.plan[data-highlight] {
-  border-color: var(--navy);
-  box-shadow: 0 12px 36px -20px rgba(14, 26, 43, 0.35);
-}
-
-.badge {
-  position: absolute;
-  top: calc(var(--space-4) * -1);
-  left: var(--space-9);
-  font-family: var(--font-mono);
-  font-size: var(--text-9-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  background: var(--navy);
-  color: var(--ink-inverse);
-  padding: var(--space-1) var(--space-5);
-  border-radius: var(--radius-full);
-}
-
 .planName { font-size: var(--text-16); font-weight: var(--weight-semibold); margin: 0; }
 .planLine { font-size: var(--text-12-5); color: var(--ink-2); margin: 0; min-height: 3em; }
 
@@ -114,6 +95,14 @@
   color: var(--ink-2);
   line-height: var(--leading-snug);
 }
+.features li[data-coming] { justify-content: space-between; color: var(--ink-3); }
+.coming {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-9-5);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
 .features svg { color: var(--pos); flex-shrink: 0; margin-top: var(--space-1); }
 
 /* ---- faq ------------------------------------------------------------------ */
@@ -140,4 +129,10 @@
   color: var(--ink-2);
   line-height: var(--leading-relaxed);
   max-width: 70ch;
+}
+
+/* Rises to meet the pointer. Not on touch, where :hover sticks after a tap. */
+@media (hover: hover) {
+  .plan { transition: transform var(--duration-normal) var(--ease-soft), box-shadow var(--duration-normal) var(--ease-soft), border-color var(--duration-normal) var(--ease-soft); }
+  .plan:hover { transform: translateY(calc(var(--rise-sm) / -2)); border-color: var(--rule-strong); box-shadow: var(--shadow-3); }
 }

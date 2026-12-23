@@ -1,7 +1,8 @@
 import { Link } from '../../ui/primitives/Link.tsx';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../ui/primitives/Button.tsx';
 import { Icons } from '../../ui/primitives/Icon.tsx';
+import { useReveal } from '../../ui/reveal.ts';
 import styles from './SiteShell.module.css';
 
 /**
@@ -22,6 +23,8 @@ const NAV = [
 
 export function SiteShell({ children }: { readonly children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  useReveal(main);
 
   return (
     <div data-context="site" className={styles.site}>
@@ -84,7 +87,7 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
         )}
       </header>
 
-      <main id="main">{children}</main>
+      <main id="main" ref={main}>{children}</main>
 
       <footer className={styles.footer}>
         <div className="site-wrap">
@@ -94,8 +97,8 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
                 <span className={styles.mark}>Vahi</span>
               </div>
               <p className={styles.footerBlurb}>
-                Billing, purchases, GST returns and books in one place — with the
-                double-entry discipline of a Tally file.
+                Invoices, purchase bills, payments and books in one place, on a
+                double-entry ledger.
               </p>
             </div>
 
@@ -105,23 +108,15 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
               <Link to="/security">Security</Link>
             </FooterColumn>
 
-            <FooterColumn title="Company">
-              <a href="mailto:hello@vahi.in">Contact</a>
-              <a href="mailto:careers@vahi.in">Careers</a>
-            </FooterColumn>
-
-            <FooterColumn title="Legal">
-              <a href="/terms">Terms</a>
-              <a href="/privacy">Privacy</a>
-              <a href="/dpa">Data processing</a>
+            <FooterColumn title="Account">
+              <Link to="/sign-in">Log in</Link>
+              <Link to="/sign-up">Start free</Link>
             </FooterColumn>
           </div>
 
           <div className={styles.footerBase}>
             <span>© {new Date().getFullYear()} Vahi. All rights reserved.</span>
-            <span className={styles.footerNote}>
-              Data resident in India · ap-south-1
-            </span>
+            <span className={styles.footerNote}>Made for Indian GST</span>
           </div>
         </div>
       </footer>

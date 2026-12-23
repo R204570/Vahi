@@ -1,21 +1,6 @@
 .head { padding: var(--space-16) 0 var(--space-12); }
 .head .site-lead { margin-top: var(--space-7); }
 
-.residency {
-  margin-top: var(--space-10);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-5);
-  padding: var(--space-7) var(--space-8);
-  background: var(--accent-soft);
-  border-radius: var(--radius-md);
-  font-size: var(--text-13);
-  color: var(--ink-2);
-  line-height: var(--leading-relaxed);
-  max-width: 72ch;
-}
-.residency svg { color: var(--accent); flex-shrink: 0; margin-top: var(--space-1); }
-
 .groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-12); }
 @media (max-width: 860px) { .groups { grid-template-columns: 1fr; } }
 

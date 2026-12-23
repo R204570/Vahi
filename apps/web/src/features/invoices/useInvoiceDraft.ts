@@ -26,6 +26,10 @@ export interface DraftLine {
   discountPct: string;
   gstRate: string;
   uqc: string | null;
+  /** Bills only: the account it is booked to. Null is ordinary purchases. */
+  ledgerAccountId: string | null;
+  /** Bills only: false when the law blocks the credit, as on most cars. */
+  itcEligible: boolean;
 }
 
 export interface DraftState {
@@ -52,6 +56,8 @@ export function blankLine(): DraftLine {
     discountPct: '0',
     gstRate: '18',
     uqc: null,
+    ledgerAccountId: null,
+    itcEligible: true,
   };
 }
 
@@ -113,10 +119,12 @@ export function useInvoiceDraft(initial: Partial<DraftState> = {}) {
     };
 
     const lines: TaxableLine[] = draft.lines
+      // Numbered before filtering, so each result finds its own row again.
+      .map((line, index) => ({ line, lineNo: index + 1 }))
       // A half-typed row must not poison the total with NaN.
-      .filter((line) => isNumeric(line.quantity) && isNumeric(line.rate))
-      .map((line, index) => ({
-        lineNo: index + 1,
+      .filter(({ line }) => isNumeric(line.quantity) && isNumeric(line.rate))
+      .map(({ line, lineNo }) => ({
+        lineNo,
         quantity: line.quantity,
         rate: line.rate,
         discountPct: isNumeric(line.discountPct) ? line.discountPct : '0',

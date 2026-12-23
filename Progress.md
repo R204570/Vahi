@@ -7,7 +7,7 @@ Updated at the end of every working session, alongside [issues.md](issues.md).
 Where the two disagree, issues.md is the more current — this file is the map,
 that one is the list.
 
-**Last updated:** 2026-08-27 (session 13)
+**Last updated:** 2026-12-23 (session 16)
 
 | | |
 |---|---|
@@ -44,8 +44,8 @@ Every number here is produced by a command, not by counting by hand.
 | Types | `tsc --noEmit` (api + web) | clean |
 | Lint, including 5 custom constraint rules | `npm run lint` | 0 violations |
 | Module boundaries (MOD-5) | `npm run boundaries` | 0 violations, 110 modules |
-| Unit + integration | `npm test` | 112 passing |
-| HTTP, against a running API | `npm run smoke` | 110 passing |
+| Unit + integration | `npm test` | 119 passing |
+| HTTP, against a running API | `npm run smoke` | 131 passing |
 | Database invariants | `verify-invariants.sql` | 11 passing |
 | Tenant isolation (SEC-4.4) | `verify-rls.sql` | 9 passing |
 
@@ -63,19 +63,19 @@ usable but incomplete, with the gap named. **Not started** is honest.
 
 | | Feature | Status | What exists / what is missing |
 |---|---|---|---|
-| F1 | Marketing site | **Partial** | Landing, product, pricing, security. Missing: `gst`, `integrations`, `cas`, `contact`. Statistics on the landing page are placeholders and must be replaced or removed before it is public. |
+| F1 | Marketing site | **Partial** | Landing, product, pricing, security. Missing: `gst`, `integrations`, `cas`, `contact`. The pages state only what is built; unbuilt plan features are marked as coming. Terms and privacy pages are still to be written (W11). |
 | F2 | Identity and access | **Built** | Registration, sign-in, TOTP with backup codes, rotating refresh tokens with family revocation, progressive lockout, password reset, device list, the policy engine, 25 permissions across 4 modules. Missing: OIDC, WebAuthn, user invitations. |
 | F3 | Onboarding and migration | **Partial** | Business and GSTIN steps, both persisting. Missing: Numbering, Import (Tally/Excel), Team, Plan — four of PRD §6.3's six steps. |
-| F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation. Missing: the ⌘K palette is a button that does nothing. |
+| F4 | Application shell | **Built** | Rail, breadcrumb, company switcher, theme and density toggles, keyboard shortcuts, registry-driven navigation, a drawer on phones, crossfaded page changes. Missing: the ⌘K palette is a button that does nothing. |
 | F5 | Dashboard and insights | **Partial** | Layout and widget registry work; the figures are computed from live invoices. Missing: real KPI queries, the compliance calendar, insight cards. |
 | F6 | Sales billing | **Built** | Invoice editor with live tax, item picker, credit notes, bills of supply, gapless numbering, the list, and a document view carrying everything Rule 46 requires — supplier GSTIN, HSN per line, place of supply, amount in words — that prints correctly. Missing: server-rendered PDF for emailing, amendment, draft editing. |
-| F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Missing: 2B reconciliation, expense-ledger mode in the UI. |
+| F7 | Purchases and ITC | **Built** | Bills, returns and debit notes; input credit booked as an asset, not a liability; reverse charge books both legs, so the liability and the claim are each recorded. The supplier's own bill number is required, because GSTR-2B matches on it. Bills open to a document view of their own — leading with the input credit, and with the supplier's own number as the primary identity, because that is what GSTR-2B matches on. Payments to suppliers have their own list and screen, opened directly or from a bill. A line can be booked to stock, an expense or a fixed asset, and GST the law blocks is added to the cost instead of the credit. Missing: 2B reconciliation. |
 | F8 | Parties | **Built** | Create, list, search, ledger-backed statement. Every party is a ledger account, so the statement is one query rather than a subsystem to reconcile. |
 | F9 | Inventory | **Not started** | `stock_movements` is in the schema; no module. |
 | F10 | Banking and reconciliation | **Not started** | — |
-| F11 | GST compliance | **Not started** | The tax engine and effective-dated rates are built and tested; returns, IRN and e-way bills are not. |
+| F11 | GST compliance | **Partial** | GSTR-1 and GSTR-3B are prepared from posted documents, per GSTIN and per month or quarter (QRMP), with a CSV for each table; a test holds the figures to the tax accounts. A filed period can be closed, and reopened with a reason; the ledger refuses entries dated in it. Missing: filing through a GSP, the portal JSON file, IRN, e-way bills, GSTR-2B matching, amendments to an earlier period, SEZ supplies, composition returns. |
 | F12 | Reports | **Built** | Trial balance, profit and loss, balance sheet and receivables ageing — all through the registry, all with CSV export, each declaring the period it measures so the controls follow. Grouped by the Schedule III heads the chart of accounts has carried since provisioning. Missing: GST registers, cash flow, the working-paper pack. |
-| F13 | Fixed assets | **Not started** | — |
+| F13 | Fixed assets | **Built** | Register, bought on a bill, paid directly, or owned before the books began. Companies Act depreciation (straight line or reducing balance, Schedule II lives, by days) posts as one entry and can be undone. Income-tax depreciation (Income-tax Act, 2025, s.33: blocks, the 180-day rule, additional depreciation only when accepted) is worked out beside it and never posted. Sale, scrapping, undo, two reports. Missing: splitting an asset into components, revaluation, impairment. |
 | F14 | Settings | **Partial** | Company details, GST registrations, document numbering and the user's own security (password, two-factor, signed-in devices). Team, roles, branches and branding are not there — see W25/W26. |
 | F15 | CA practice console | **Not started** | `practice_authorizations` exists in the schema, unused. |
 | F16 | Subscription | **Not started** | Plans are described on the pricing page and nowhere else. |
@@ -114,7 +114,7 @@ explaining why, which is the process the specification prescribes.
 | L1 Identity | **Built** — Argon2id at spec parameters, TOTP, rotating refresh tokens, breach and pattern checks, progressive lockout, per-IP rate limits. |
 | L2 Authorisation | **Built** — one policy engine, permissions declared per endpoint, an endpoint declaring none is refused. Missing: maker–checker, practice authorisations. |
 | L3 Transport | **Built** — strict CSP, CORS allow-list, CSRF double-submit, `SameSite`, host-prefixed cookies in production. |
-| L4 Tenant isolation | **Built and proven** — RLS `FORCE`d, the app role cannot bypass it, scope is transaction-local so it cannot bleed across a pooled connection. 9 negative tests. |
+| L4 Tenant isolation | **Built and proven** — RLS `FORCE`d, the app role cannot bypass it, scope is transaction-local so it cannot bleed across a pooled connection. 10 negative tests. |
 | L5 Application | **Partial** — schema validation at every boundary, no string-concatenated SQL, generic errors. Missing: file upload handling, SSRF guards (no outbound URLs yet). |
 | L6 Data protection | **Partial** — envelope encryption with per-tenant keys, TOTP secrets and PANs sealed, blind indexes. Missing: company PAN, key rotation, log redaction. |
 | L7 Audit | **Built** — every mutation recorded, hash-chained, no role can edit it. |
@@ -150,18 +150,14 @@ In the order that unblocks the most:
 R1's exit criterion is met. What remains is the work that makes it usable day to
 day, in the order that unblocks the most:
 
-1. **Purchase bill detail.** Invoices open; bills do not. The same shape, and
-   the endpoint already returns most of it.
-2. **Supplier payments have no screen.** The voucher type, the API and the
-   allocation logic all handle them; only the receipt side has a UI.
-3. **A server-rendered PDF for emailing.** The document prints correctly from
+1. **A server-rendered PDF for emailing.** The document prints correctly from
    the browser today, which is how many small businesses actually produce one.
    Attaching it to an email needs the render worker — headless Chromium in a
    network-denied sandbox (technical_req §2) — and that is its own piece.
-4. **Team and roles.** No invite, no role assignment, no removal — on either
+2. **Team and roles.** No invite, no role assignment, no removal — on either
    side. Every company is currently one user, and maker–checker (SEC-2.5)
    cannot be built until a second one can exist.
-5. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
+3. **R2 — compliance.** GSTR-1 and 3B are built from documents that now exist
    and tie, which is the whole reason R1 came first.
 
 **AI HSN/SAC lookup (F19) is deliberately last** — it belongs to R5, and a
@@ -183,7 +179,7 @@ npm run db:test:setup
 npm run dev -w @vahi/api        # :3001
 npm run dev -w @vahi/web        # :5173
 
-npm run verify:all              # the SQL suites and 56 HTTP checks
+npm run verify:all              # the SQL suites and 167 HTTP checks
 ```
 
 Then open `http://localhost:5173`, sign up, and raise an invoice. The whole path

@@ -5,9 +5,13 @@ import { createRoot } from 'react-dom/client';
 import { features } from './app/features.ts';
 import { registerFeatures } from './app/registry.ts';
 import { queryClient } from './lib/query.ts';
+import { startPressFeedback } from './ui/press.ts';
+import { startSmoothScroll } from './ui/smooth-scroll.ts';
 
 import './ui/tokens/base.css';
 import './ui/recipes/surface.css';
+import './ui/recipes/stack.css';
+import './ui/recipes/motion.css';
 import './ui/tokens/site.css';
 
 /**
@@ -22,6 +26,9 @@ const { router } = await import('./app/router.tsx');
 
 const container = document.getElementById('root');
 if (!container) throw new Error('No #root element — index.html is not what we think it is.');
+
+startSmoothScroll();
+startPressFeedback();
 
 createRoot(container).render(
   <StrictMode>

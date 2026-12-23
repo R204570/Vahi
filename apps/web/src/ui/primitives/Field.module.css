@@ -1,4 +1,8 @@
-.field { display: grid; gap: var(--space-3); }
+/* `minmax(0, …)`: a select is as wide as its longest option unless told it may
+   be narrower, and a list of states has some long ones. */
+/* Packed to the top: beside a field with a longer hint, a stretched one spread
+   its label and box apart and the row stopped lining up. */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); min-width: 0; }
 
 .label {
   font-family: var(--font-mono);
@@ -37,7 +41,7 @@
   height: 100%;
   border: none;
   background: transparent;
-  font-size: var(--text-12-5);
+  font-size: var(--text-input);
   color: var(--ink);
   outline: none;
 }

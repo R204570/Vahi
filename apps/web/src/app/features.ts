@@ -1,4 +1,5 @@
 import type { FeatureRegistration } from './registry.ts';
+import { register as assets } from '../features/assets/index.tsx';
 import { register as auth } from '../features/auth/index.tsx';
 import { register as site } from '../features/site/index.tsx';
 import { register as dashboard } from '../features/dashboard/index.tsx';
@@ -8,6 +9,7 @@ import { register as parties } from '../features/parties/index.tsx';
 import { register as purchases } from '../features/purchases/index.tsx';
 import { register as receipts } from '../features/receipts/index.tsx';
 import { register as reports } from '../features/reports/index.tsx';
+import { register as returns } from '../features/returns/index.tsx';
 import { register as settings } from '../features/settings/index.tsx';
 
 /**
@@ -32,6 +34,8 @@ export const features: readonly FeatureRegistration[] = [
   parties,
   purchases,
   receipts,
+  assets,
+  returns,
   reports,
   settings,
 ];

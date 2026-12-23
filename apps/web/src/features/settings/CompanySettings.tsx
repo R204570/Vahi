@@ -78,7 +78,7 @@ export function CompanySettings() {
   });
 
   return (
-    <div className={styles.sections}>
+    <div className={styles.sections} data-enter>
       <Surface role="panel" className={styles.section}>
         <h2 className={styles.sectionTitle}>Company</h2>
 
@@ -183,6 +183,15 @@ function GstRegistrations({
     onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
   });
 
+  const setFiling = useMutation({
+    mutationFn: ({ id, filingFrequency }: { id: string; filingFrequency: string }) =>
+      api.patch(`/companies/${companyId}/gst-registrations/${id}`, { filingFrequency }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.company(companyId ?? '') });
+      await queryClient.invalidateQueries({ queryKey: keys.scope });
+    },
+  });
+
   const valid = gstin.length === 15 && isValidGstin(gstin);
 
   return (
@@ -207,9 +216,18 @@ function GstRegistrations({
             <span className={styles.gstin}>{registration.gstin}</span>
             <span className={styles.regMeta}>
               {registration.stateCode} · {GST_STATE_CODES[registration.stateCode] ?? 'Unknown'} ·{' '}
-              {registration.registrationType} · {registration.filingFrequency}
+              {registration.registrationType}
             </span>
             {registration.isPrimary && <Badge tone="pos">Primary</Badge>}
+            <SelectField
+              label="Returns filed"
+              value={registration.filingFrequency}
+              disabled={setFiling.isPending}
+              onChange={(e) => setFiling.mutate({ id: registration.id, filingFrequency: e.target.value })}
+            >
+              <option value="monthly">Every month</option>
+              <option value="qrmp">Every quarter (QRMP)</option>
+            </SelectField>
           </li>
         ))}
         {registrations.length === 0 && (
@@ -218,6 +236,8 @@ function GstRegistrations({
           </li>
         )}
       </ul>
+
+      {setFiling.error && <p className={styles.regMeta} role="alert">{setFiling.error.message}</p>}
 
       {adding && (
         <div className={styles.fields}>

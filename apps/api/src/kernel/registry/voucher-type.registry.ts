@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Money, TaxComponent, VoucherKind } from '@vahi/contracts';
+import { Money, type TaxComponent, type VoucherKind } from '@vahi/contracts';
 import { Registry, type RegistryEntry } from './registry.js';
 
 /**
@@ -52,6 +52,11 @@ export interface VoucherDraftLine {
   readonly godownId?: string | null;
   readonly costCentreId?: string | null;
   readonly ledgerAccountId?: string | null;
+  /**
+   * False where the law withholds input credit — a motor car, say. The tax is
+   * then part of what the purchase cost. Defaults to true; inward kinds only.
+   */
+  readonly itcEligible?: boolean;
 }
 
 export interface DraftPosting {
@@ -136,6 +141,45 @@ export interface VoucherTypeDefinition extends RegistryEntry {
 
   validate(draft: VoucherDraft): readonly ValidationIssue[];
   toPostings(context: PostingContext): readonly PostingInstruction[];
+}
+
+/**
+ * For kinds whose journal *is* the draft — a journal, an opening entry, a
+ * depreciation charge. Nothing is computed, so nothing can be computed wrongly.
+ */
+export function directPostings(draft: VoucherDraft): PostingInstruction[] {
+  return (draft.postings ?? []).map((posting) => {
+    const debit = Money.of(posting.debit ?? '0');
+    const isDebit = !debit.isZero();
+    return {
+      accountId: posting.accountId,
+      partyId: posting.partyId ?? null,
+      costCentreId: posting.costCentreId ?? null,
+      amount: isDebit ? debit : Money.of(posting.credit ?? '0'),
+      side: isDebit ? 'debit' : 'credit',
+      narration: posting.narration ?? draft.narration ?? null,
+    };
+  });
+}
+
+/** The rules every direct journal shares, whoever wrote it. */
+export function directPostingIssues(draft: VoucherDraft): ValidationIssue[] {
+  const postings = draft.postings ?? [];
+  const issues: ValidationIssue[] = [];
+
+  if (postings.length < 2) {
+    issues.push({ path: 'postings', message: 'An entry needs at least two sides.' });
+  }
+  postings.forEach((posting, index) => {
+    const debit = Money.of(posting.debit ?? '0');
+    const credit = Money.of(posting.credit ?? '0');
+    if (debit.isNegative() || credit.isNegative()) {
+      issues.push({ path: `postings.${index}`, message: 'Use the other side instead of a minus.' });
+    } else if (debit.isZero() === credit.isZero()) {
+      issues.push({ path: `postings.${index}`, message: 'Each line is either a debit or a credit.' });
+    }
+  });
+  return issues;
 }
 
 @Injectable()

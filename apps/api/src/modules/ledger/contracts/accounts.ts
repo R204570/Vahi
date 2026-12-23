@@ -30,6 +30,23 @@ export const SYSTEM_ACCOUNT_CODES = {
   cessInput: '1413',
   tdsReceivable: '1420',
   tcsReceivable: '1421',
+
+  // Fixed assets at cost, one account per Schedule III line.
+  land: '1500',
+  buildings: '1510',
+  plantMachinery: '1520',
+  furniture: '1530',
+  computers: '1540',
+  vehicles: '1550',
+  officeEquipment: '1560',
+  accumulatedDepreciation: '1590',
+  intangibles: '1600',
+  accumulatedAmortisation: '1690',
+
+  capital: '3000',
+  profitOnAssetSale: '4600',
+  depreciation: '6500',
+  lossOnAssetSale: '6550',
 } as const;
 
 export type SystemAccountRole = keyof typeof SYSTEM_ACCOUNT_CODES;

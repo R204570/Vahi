@@ -13,6 +13,7 @@ import { Surface } from '../ui/primitives/Surface.tsx';
 import { Button } from '../ui/primitives/Button.tsx';
 import { queryClient } from '../lib/query.ts';
 import { api } from '../lib/api.ts';
+import { settleScroll } from '../ui/smooth-scroll.ts';
 
 /**
  * The route tree is built from the registry, not written out here.
@@ -121,8 +122,18 @@ export const router = createRouter({
   defaultPreload: 'intent',
   // The query cache already holds the data; the router does not need to as well.
   defaultPreloadStaleTime: 0,
+  // A new page starts at its top, and Back returns to where you were reading.
+  scrollRestoration: true,
+  // Pages crossfade (recipes/motion.css). Only when the path changes: a search
+  // parameter updating under the same page is not a change of place.
+  defaultViewTransition: {
+    types: ({ pathChanged }) => (pathChanged ? ['page'] : false),
+  },
   defaultNotFoundComponent: NotFound,
 });
+
+// A glide begun on the page being left must not carry into the next one.
+router.subscribe('onBeforeLoad', settleScroll);
 
 declare module '@tanstack/react-router' {
   interface Register {

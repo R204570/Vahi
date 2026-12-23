@@ -22,6 +22,13 @@ export interface Column<T> {
   readonly width?: string;
   /** Monospace and tabular. Set for anything the eye reads as a figure. */
   readonly numeric?: boolean;
+  /**
+   * Where the cell goes when a row becomes a card on a phone — see
+   * recipes/stack.css. A table stacks only if one of its columns is the
+   * `title`; without one it stays a table and scrolls, which is right for a
+   * trial balance, where the columns are the point.
+   */
+  readonly slot?: 'title' | 'aside' | 'subtitle' | 'note';
   readonly render: (row: T) => ReactNode;
 }
 
@@ -50,18 +57,22 @@ export function Table<T>({
     return <Surface role="empty">{empty ?? <p>Nothing here yet.</p>}</Surface>;
   }
 
+  const stacks = columns.some((column) => column.slot === 'title');
+
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stack={stacks || undefined} role="table">
         {/* Announced by screen readers, invisible on screen — the table needs a
             name, and a visible one would repeat the card heading above it. */}
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
+                role="columnheader"
+                data-column={column.key}
                 style={column.width ? { width: column.width } : undefined}
                 data-align={column.align ?? (column.numeric ? 'right' : 'left')}
               >
@@ -70,10 +81,11 @@ export function Table<T>({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
+              role="row"
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               data-clickable={onRowClick ? 'true' : undefined}
               // A clickable row must be reachable and operable from the keyboard,
@@ -93,6 +105,12 @@ export function Table<T>({
               {columns.map((column) => (
                 <td
                   key={column.key}
+                  role="cell"
+                  data-column={column.key}
+                  data-slot={column.slot}
+                  data-label={
+                    !column.slot && typeof column.header === 'string' ? column.header : undefined
+                  }
                   data-align={column.align ?? (column.numeric ? 'right' : 'left')}
                   data-numeric={column.numeric || undefined}
                 >

@@ -53,15 +53,15 @@ export function AuthLayout({
           </div>
           <div>
             <dt>Every change is on the record</dt>
-            <dd>A hash-chained audit trail that nobody, including us, can edit.</dd>
+            <dd>A hash-chained audit trail that the application itself cannot edit.</dd>
           </div>
         </dl>
 
-        <p className={styles.foot}>Made for Indian GST · Data resident in India</p>
+        <p className={styles.foot}>Made for Indian GST</p>
       </aside>
 
       <main className={styles.panel}>
-        <div className={styles.form}>
+        <div className={styles.form} data-enter>
           <header className={styles.head}>
             <h1>{title}</h1>
             {lead && <p>{lead}</p>}

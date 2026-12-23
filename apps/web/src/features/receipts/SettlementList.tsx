@@ -9,6 +9,7 @@ import { Money } from '../../ui/primitives/Money.tsx';
 import { PageHeader } from '../../ui/primitives/PageHeader.tsx';
 import { Surface } from '../../ui/primitives/Surface.tsx';
 import { Table, type Column } from '../../ui/primitives/Table.tsx';
+import { DIRECTIONS, type SettlementKind } from './directions.ts';
 
 interface ReceiptRow {
   id: string;
@@ -21,12 +22,16 @@ interface ReceiptRow {
   party: { id: string; name: string } | null;
 }
 
-export function ReceiptList() {
+export const ReceiptList = () => <SettlementList kind="receipt" />;
+export const PaymentList = () => <SettlementList kind="payment" />;
+
+function SettlementList({ kind }: { readonly kind: SettlementKind }) {
+  const copy = DIRECTIONS[kind];
   const keys = useKeys();
 
   const { data, isPending } = useQuery({
-    queryKey: [...keys.scope, 'receipts'],
-    queryFn: () => api.get<{ items: ReceiptRow[] }>('/receipts'),
+    queryKey: [...keys.scope, 'settlements', kind],
+    queryFn: () => api.get<{ items: ReceiptRow[] }>('/receipts', { kind }),
   });
 
   const rows = data?.items ?? [];
@@ -34,6 +39,7 @@ export function ReceiptList() {
   const columns: readonly Column<ReceiptRow>[] = [
     {
       key: 'number',
+      slot: 'title',
       header: 'Number',
       width: '16ch',
       render: (row) => <span data-numeric>{row.number ?? '—'}</span>,
@@ -46,7 +52,8 @@ export function ReceiptList() {
     },
     {
       key: 'party',
-      header: 'Party',
+      slot: 'subtitle',
+      header: copy.partyHeader,
       render: (row) => row.party?.name ?? <span data-muted>On account</span>,
     },
     {
@@ -57,6 +64,7 @@ export function ReceiptList() {
     },
     {
       key: 'amount',
+      slot: 'aside',
       header: 'Amount',
       numeric: true,
       width: '16ch',
@@ -67,7 +75,7 @@ export function ReceiptList() {
       header: 'On account',
       numeric: true,
       width: '16ch',
-      // Money received and not yet attributed to a document. Worth its own
+      // Money moved and not yet attributed to a document. Worth its own
       // column: it is the figure somebody has to explain at month end.
       render: (row) =>
         Number(row.unapplied) > 0 ? (
@@ -83,13 +91,13 @@ export function ReceiptList() {
   return (
     <Surface role="page">
       <PageHeader
-        title="Receipts"
+        title={copy.title}
         count={rows.length}
-        subtitle="Money in, and what it cleared"
+        subtitle={copy.subtitle}
         actions={
-          <Link to="/app/receipts/new">
+          <Link to={`${copy.path}/new`}>
             <Button variant="primary" icon={<Icons.plus size={14} />}>
-              Record a receipt
+              {copy.newTitle}
             </Button>
           </Link>
         }
@@ -97,21 +105,18 @@ export function ReceiptList() {
 
       <Surface role="table-card">
         <Table
-          caption="Receipts and payments"
+          caption={copy.title}
           columns={columns}
           rows={rows}
           rowKey={(row) => row.id}
           loading={isPending}
           empty={
             <>
-              <h2>Nothing received yet</h2>
-              <p>
-                Until a receipt clears an invoice, every invoice raised is still
-                outstanding and the cash position is not real.
-              </p>
-              <Link to="/app/receipts/new">
+              <h2>{copy.emptyTitle}</h2>
+              <p>{copy.emptyBody}</p>
+              <Link to={`${copy.path}/new`}>
                 <Button variant="primary" icon={<Icons.plus size={14} />}>
-                  Record a receipt
+                  {copy.newTitle}
                 </Button>
               </Link>
             </>

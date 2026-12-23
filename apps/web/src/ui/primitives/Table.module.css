@@ -36,13 +36,14 @@
 }
 
 .table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr[data-clickable] td { transition: background var(--duration-fast) var(--ease-out); }
 .table tbody tr[data-clickable]:hover td { background: var(--surface-2); cursor: pointer; }
 .table tbody tr[data-clickable]:focus-visible {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: calc(var(--space-1) * -1);
 }
 
-[data-align='right'] { text-align: right; }
+.table thead th[data-align='right'], [data-align='right'] { text-align: right; }
 [data-align='left'] { text-align: left; }
 
 .table [data-numeric] {
@@ -66,6 +67,14 @@
 
 @keyframes shimmer {
   to { background-position: -200% 0; }
+}
+
+/* Tighter before anything has to scroll sideways, and in a report the names
+   wrap so the figures keep their place. */
+@media screen and (max-width: 1100px) {
+  .table thead th,
+  .table tbody td { padding-left: var(--space-5); padding-right: var(--space-5); }
+  .table:not([data-stack]) tbody td:not([data-numeric]) { white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {

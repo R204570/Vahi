@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { GST_STATE_CODES } from '@vahi/contracts';
+import { GST_STATE_CODES, Money as MoneyValue } from '@vahi/contracts';
 import { useState } from 'react';
 import { useKeys, useSession } from '../../app/session.tsx';
 import { api, ApiError } from '../../lib/api.ts';
@@ -19,6 +19,15 @@ interface SupplierOption {
   gstin: string | null;
   stateCode: string | null;
   paymentTermsDays: number;
+}
+
+interface AccountOption {
+  id: string;
+  code: string;
+  name: string;
+  accountKind: string;
+  isSystem: boolean;
+  group: { nature: string };
 }
 
 interface CompanyDetail {
@@ -59,6 +68,29 @@ export function PurchaseEditor() {
     enabled: Boolean(companyId),
   });
 
+  const { data: accounts } = useQuery({
+    queryKey: [...keys.scope, 'accounts', 'bill'],
+    queryFn: () => api.get<{ items: AccountOption[] }>('/accounts', { kind: 'general,fixed_asset' }),
+    enabled: Boolean(companyId),
+  });
+  const assetAccounts = accounts?.items.filter((a) => a.accountKind === 'fixed_asset') ?? [];
+  const expenseAccounts =
+    accounts?.items.filter(
+      (a) => a.accountKind === 'general' && a.group.nature === 'expense' && !a.isSystem,
+    ) ?? [];
+  const buysAsset = draft.lines.some((line) =>
+    assetAccounts.some((account) => account.id === line.ledgerAccountId),
+  );
+
+  // Blocked GST is money spent, not credit, so the two are never one figure.
+  const gst = (claimed: boolean) =>
+    MoneyValue.sum(
+      tax.lines
+        .filter((l) => draft.lines[l.lineNo - 1]?.itcEligible === claimed)
+        .flatMap((l) => l.components.map((c) => c.amount)),
+    );
+  const blocked = gst(false);
+
   const financialYear = company?.financialYears.find(
     (fy) =>
       draft.voucherDate >= fy.startsOn.slice(0, 10) && draft.voucherDate <= fy.endsOn.slice(0, 10),
@@ -87,6 +119,8 @@ export function PurchaseEditor() {
             rate: line.rate || '0',
             discountPct: line.discountPct || '0',
             gstRate: line.gstRate || '0',
+            ledgerAccountId: line.ledgerAccountId,
+            itcEligible: line.itcEligible,
           })),
         post: true,
       }),
@@ -202,28 +236,30 @@ export function PurchaseEditor() {
 
           <Surface role="table-card">
             <div className={styles.linesScroll}>
-              <table className={styles.lines}>
+              <table className={styles.lines} role="table">
                 <caption className="sr-only">Bill lines</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className={styles.colNo}>#</th>
-                    <th scope="col">Description</th>
-                    <th scope="col" className={styles.colHsn}>HSN</th>
-                    <th scope="col" className={styles.colQty}>Qty</th>
-                    <th scope="col" className={styles.colRate}>Rate</th>
-                    <th scope="col" className={styles.colGst}>GST %</th>
-                    <th scope="col" className={styles.colAmount}>Amount</th>
-                    <th scope="col" className={styles.colAction}>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className={styles.colNo}>#</th>
+                    <th role="columnheader" scope="col">Description</th>
+                    <th role="columnheader" scope="col" className={styles.colHsn}>HSN</th>
+                    <th role="columnheader" scope="col" className={styles.colQty}>Qty</th>
+                    <th role="columnheader" scope="col" className={styles.colRate}>Rate</th>
+                    <th role="columnheader" scope="col" className={styles.colGst}>GST %</th>
+                    <th role="columnheader" scope="col" className={styles.colAmount}>Amount</th>
+                    <th role="columnheader" scope="col" className={styles.colAction}>
                       <span className="sr-only">Remove</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {draft.lines.map((line, index) => (
                     <BillLine
                       key={line.key}
                       line={line}
                       index={index}
+                      assetAccounts={assetAccounts}
+                      expenseAccounts={expenseAccounts}
                       amount={
                         tax.lines.find((l) => l.lineNo === index + 1)?.lineTotal.toString() ?? '0'
                       }
@@ -239,6 +275,11 @@ export function PurchaseEditor() {
               <Button size="sm" variant="ghost" icon={<Icons.plus size={13} />} onClick={addLine}>
                 Add line
               </Button>
+              {buysAsset && (
+                <span className={styles.footNote}>
+                  After posting, add it under Fixed assets so it is depreciated.
+                </span>
+              )}
             </div>
           </Surface>
         </div>
@@ -255,8 +296,14 @@ export function PurchaseEditor() {
             <div className={styles.taxBreak}>
               <div>
                 <span>INPUT CREDIT</span>
-                <Money value={tax.taxTotal.plus(tax.cessTotal).toString()} showCurrency={false} />
+                <Money value={gst(true).toString()} showCurrency={false} />
               </div>
+              {!blocked.isZero() && (
+                <div>
+                  <span>GST ADDED TO COST</span>
+                  <Money value={blocked.toString()} showCurrency={false} />
+                </div>
+              )}
             </div>
 
             <div className={styles.grand}>
@@ -272,7 +319,7 @@ export function PurchaseEditor() {
             <p className={styles.supplyNote}>
               {reverseCharge
                 ? 'Under reverse charge you pay the supplier the taxable value only. The tax is recorded twice — once as a liability you owe, once as credit you may claim.'
-                : 'GST on an inward supply is credit you can claim, so it is recorded as an asset rather than a liability.'}
+                : 'GST on a bill is credit you can claim. Untick it where the law blocks the credit, as on most cars, food and club fees: it is then added to the cost.'}
             </p>
           </Surface>
 
@@ -306,20 +353,24 @@ export function PurchaseEditor() {
 function BillLine({
   line,
   index,
+  assetAccounts,
+  expenseAccounts,
   amount,
   onChange,
   onRemove,
 }: {
   readonly line: DraftLine;
   readonly index: number;
+  readonly assetAccounts: readonly AccountOption[];
+  readonly expenseAccounts: readonly AccountOption[];
   readonly amount: string;
   readonly onChange: (patch: Partial<DraftLine>) => void;
   readonly onRemove: () => void;
 }) {
   return (
-    <tr>
-      <td className={styles.colNo}>{index + 1}</td>
-      <td>
+    <tr role="row">
+      <td role="cell" className={styles.colNo}>{index + 1}</td>
+      <td role="cell" data-label="Description">
         <input
           className={styles.cell}
           value={line.description}
@@ -327,8 +378,36 @@ function BillLine({
           placeholder="What was supplied"
           aria-label={`Line ${index + 1} description`}
         />
+        <div className={styles.booking}>
+          <select
+            className={styles.cellAccount}
+            value={line.ledgerAccountId ?? ''}
+            onChange={(e) => onChange({ ledgerAccountId: e.target.value || null })}
+            aria-label={`Line ${index + 1}, booked to`}
+          >
+            <option value="">Purchases (stock)</option>
+            <optgroup label="Expenses">
+              {expenseAccounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.name}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Fixed assets">
+              {assetAccounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.name}</option>
+              ))}
+            </optgroup>
+          </select>
+          <label className={styles.claim}>
+            <input
+              type="checkbox"
+              checked={line.itcEligible}
+              onChange={(e) => onChange({ itcEligible: e.target.checked })}
+            />
+            Claim GST
+          </label>
+        </div>
       </td>
-      <td>
+      <td role="cell" data-label="HSN">
         <input
           className={styles.cellMono}
           value={line.hsnCode}
@@ -338,7 +417,7 @@ function BillLine({
           aria-label={`Line ${index + 1} HSN code`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="Qty">
         <input
           className={styles.cellNum}
           value={line.quantity}
@@ -347,7 +426,7 @@ function BillLine({
           aria-label={`Line ${index + 1} quantity`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="Rate">
         <input
           className={styles.cellNum}
           value={line.rate}
@@ -357,24 +436,24 @@ function BillLine({
           aria-label={`Line ${index + 1} rate`}
         />
       </td>
-      <td>
+      <td role="cell" data-label="GST %">
         <select
           className={styles.cellSelect}
           value={line.gstRate}
           onChange={(e) => onChange({ gstRate: e.target.value })}
           aria-label={`Line ${index + 1} GST rate`}
         >
-          {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => (
+          {['0', '0.25', '3', '5', '12', '18', '28', '40'].map((rate) => (
             <option key={rate} value={rate}>
               {rate}%
             </option>
           ))}
         </select>
       </td>
-      <td className={styles.colAmount}>
+      <td role="cell" data-label="Amount" className={styles.colAmount}>
         <Money value={amount} showCurrency={false} />
       </td>
-      <td className={styles.colAction}>
+      <td role="cell" className={styles.colAction}>
         <IconButton
           label={`Remove line ${index + 1}`}
           icon={<Icons.trash size={13} />}

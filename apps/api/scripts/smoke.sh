@@ -172,7 +172,7 @@ COMPANY=$(api POST /companies '{
 COMPANY_ID=$(json "$COMPANY" 'd.companyId')
 FY_ID=$(json "$COMPANY" 'd.financialYearId')
 check "company is provisioned"      '"accountCount"' "$COMPANY"
-check "chart of accounts is seeded" '31'             "$(json "$COMPANY" 'd.accountCount')"
+check "chart of accounts is seeded" '44'             "$(json "$COMPANY" 'd.accountCount')"
 echo "  company=$COMPANY_ID"
 echo
 
@@ -187,6 +187,46 @@ check "the first one becomes primary"        '"isPrimary":true'  "$GSTREG"
 check "it reads back on the company"         '27AAPFU0939F1ZV'   "$(api GET "/companies/$COMPANY_ID")"
 check "a duplicate is refused" 'already registered'   "$(api POST "/companies/$COMPANY_ID/gst-registrations" '{"gstin": "27AAPFU0939F1ZV"}')"
 check "an invalid check digit never reaches the database" 'check digit'   "$(api POST "/companies/$COMPANY_ID/gst-registrations" '{"gstin": "27AAPFU0939F1ZX"}')"
+echo
+
+# --- signing in again --------------------------------------------------------
+# Regression. Sign-in looked up the user's company without a tenant scope, so
+# row-level security answered "none" and every returning user got empty books.
+# Its own cookie jar, so the session the rest of this file uses is untouched.
+echo "Signing in again"
+AGAIN=$(JAR=$(mktemp)
+  api POST /auth/login "{\"email\": \"$EMAIL\", \"password\": \"correct horse battery staple\"}" >/dev/null
+  api GET /auth/context; rm -f "$JAR")
+check "the company is still selected"     "\"activeCompanyId\":\"$COMPANY_ID\"" "$AGAIN"
+check "it is listed for the switcher"     'Smoke Test Traders Pvt Ltd'          "$AGAIN"
+check "with its GSTIN"                    '"primaryGstin":"27AAPFU0939F1ZV"'    "$AGAIN"
+echo
+
+# --- signing in over an ended session ----------------------------------------
+# Regression. The guard judged a leftover cookie before the password, so after
+# a reset or a sign-out elsewhere the browser refused the right password until
+# the old cookie aged out. The cookie is put back by hand because our own
+# logout clears it; a session ended from another device does not.
+echo "Signing in over an ended session"
+STALE=$(
+  JAR=$(mktemp); OLD=$(mktemp)
+  LOGIN="{\"email\": \"$EMAIL\", \"password\": \"correct horse battery staple\"}"
+  api POST /auth/login "$LOGIN" >/dev/null
+  cp "$JAR" "$OLD"
+  api POST /auth/logout >/dev/null
+  cp "$OLD" "$JAR"
+  printf 'private=%s ' "$(status GET /companies)"
+  cp "$OLD" "$JAR"
+  printf 'wrong=%s ' "$(status POST /auth/login "{\"email\": \"$EMAIL\", \"password\": \"not the password at all\"}")"
+  cp "$OLD" "$JAR"
+  printf 'login=%s ' "$(status POST /auth/login "$LOGIN")"
+  printf 'after=%s' "$(status GET /companies)"
+  rm -f "$JAR" "$OLD"
+)
+check "the ended session opens nothing"        'private=401' "$STALE"
+check "a wrong password is still refused"      'wrong=401'   "$STALE"
+check "the right password signs in"            'login=200'   "$STALE"
+check "and the new session works"              'after=200'   "$STALE"
 echo
 
 # --- item master -------------------------------------------------------------
@@ -418,7 +458,54 @@ RCM=$(api POST /purchases "{
   \"lines\": [{\"lineNo\": 1, \"description\": \"Freight\", \"quantity\": \"1\", \"rate\": \"10000\", \"gstRate\": \"18\"}],
   \"post\": true}")
 check "a reverse-charge bill posts" '"status":"posted"' "$RCM"
+check "and owes the supplier no tax" '10000.0000'       "$(json "$(api GET "/purchases/$(json "$RCM" 'd.id')")" 'd.outstanding')"
 check "it appears in the list"      'NF/2025/8841'      "$(api GET /purchases)"
+echo
+
+# --- opening a bill ----------------------------------------------------------
+# A bill is read to answer different questions from an invoice: how much credit
+# it carried, what the supplier called it, and whether we have paid it.
+echo "Bill detail"
+BILL_ID=$(json "$BILL" 'd.id')
+BDETAIL=$(api GET "/purchases/$BILL_ID")
+check "the supplier's own number leads"  'NF/2025/8841'        "$BDETAIL"
+check "our internal number is there too" 'PB/25-26/'           "$BDETAIL"
+check "the ledger entries are carried"   '"journal"'           "$BDETAIL"
+check "including the input credit leg"   'Input Credit'        "$BDETAIL"
+check "nothing is paid against it yet"   '"allocations":[]'    "$BDETAIL"
+check "so the whole bill is outstanding" '37800'               "$(json "$BDETAIL" 'd.outstanding')"
+
+# --- paying a supplier -------------------------------------------------------
+# Regression, and a bad one: the no-tax valuation path summed a draft's debits,
+# so a payment — which supplies its bank leg as a credit — posted worth nil, and
+# every allocation against a bill was refused as over-applied. Supplier payments
+# did not work at all.
+echo "Paying a supplier"
+# The cash account is looked up here rather than reused: the receipts section
+# below runs after this one and defines its own.
+BANK_ID=$(json "$(api GET '/accounts?kind=cash')" 'd.items[0] && d.items[0].id')
+PAYMENT=$(api POST /receipts "{
+  \"kind\": \"payment\", \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-28\",
+  \"partyId\": \"$SUPPLIER_ID\", \"bankAccountId\": \"$BANK_ID\", \"amount\": \"20000\",
+  \"allocations\": [{\"voucherId\": \"$BILL_ID\", \"amount\": \"20000\"}]}")
+check "a payment to a supplier posts"    '"status":"posted"'   "$PAYMENT"
+check "on its own series, not the receipt one" 'PY/25-26/'     "$PAYMENT"
+check "and is worth the money that left" '20000'               "$(json "$PAYMENT" 'd.grandTotal')"
+
+BPAID=$(api GET "/purchases/$BILL_ID")
+check "the bill records the payment"     '"allocations":[{'    "$BPAID"
+check "and now owes the balance"         '17800'               "$(json "$BPAID" 'd.outstanding')"
+OWED=$(api GET "/receipts/outstanding/$SUPPLIER_ID?kind=payment")
+check "what we owe them lists that bill" "$BILL_ID"            "$OWED"
+check "a receipt has nothing to clear there" '"documents":[]'  "$(api GET "/receipts/outstanding/$SUPPLIER_ID?kind=receipt")"
+check "payments can be listed alone"     'PY/25-26/'           "$(api GET '/receipts?kind=payment')"
+check "and do not appear among receipts" '"items":[]'          "$(api GET '/receipts?kind=receipt')"
+check "an unknown kind is refused"       '"status":4'          "$(api GET '/receipts?kind=nonsense')"
+WRONG=$(api POST /receipts "{
+  \"kind\": \"payment\", \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-06-28\",
+  \"partyId\": \"$PARTY_ID\", \"bankAccountId\": \"$BANK_ID\", \"amount\": \"100\",
+  \"allocations\": [{\"voucherId\": \"$INVOICE_ID\", \"amount\": \"100\"}]}")
+check "a payment cannot clear an invoice" 'not a supplier bill' "$WRONG"
 echo
 
 # --- opening a document ------------------------------------------------------
@@ -536,6 +623,83 @@ check "padding still can"                 '"padding":6'   "$(api PATCH "/compani
 check "nextNumber is refused, not stripped" '422'   "$(status PATCH "/companies/$COMPANY_ID/numbering/$SERIES_ID" '{"nextNumber": 500}')"
 check "and the counter did not move"        "$ISSUED"   "$(json "$(api GET "/companies/$COMPANY_ID/numbering")" 'd.items.find(s => s.kind === "sales_invoice").nextNumber')"
 check "an unknown series is a 404"        '404'   "$(status PATCH "/companies/$COMPANY_ID/numbering/00000000-0000-0000-0000-000000000000" '{"padding": 4}')"
+echo
+
+# --- fixed assets ------------------------------------------------------------
+# Buying, wearing out and selling, over HTTP. The arithmetic is proved in
+# assets.e2e.spec.ts; this is that the routes, permissions and reports join up.
+# Runs last on purpose: it moves profit, and the checks above are exact.
+echo "Fixed assets"
+COMPUTERS_ID=$(json "$(api GET '/accounts?kind=fixed_asset')" 'd.items.find(a => a.code === "1540").id')
+CARS_ID=$(json "$(api GET '/accounts?kind=fixed_asset')" 'd.items.find(a => a.code === "1550").id')
+SALES_ID=$(json "$(api GET '/accounts')" 'd.items.find(a => a.code === "4000").id')
+ABILL=$(api POST /purchases "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-01\", \"partyId\": \"$SUPPLIER_ID\",
+  \"placeOfSupply\": \"27\", \"reference\": \"NF/2025/9001\",
+  \"lines\": [
+    {\"lineNo\": 1, \"description\": \"Accounts laptop\", \"quantity\": \"1\", \"rate\": \"60000\", \"gstRate\": \"18\", \"ledgerAccountId\": \"$COMPUTERS_ID\"},
+    {\"lineNo\": 2, \"description\": \"Office car\", \"quantity\": \"1\", \"rate\": \"500000\", \"gstRate\": \"18\", \"ledgerAccountId\": \"$CARS_ID\", \"itcEligible\": false}],
+  \"post\": true}")
+check "a bill can be booked to an asset"      '"status":"posted"'  "$ABILL"
+check "but not straight to Sales"             'expense or a fixed asset' "$(api POST /purchases "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-01\", \"partyId\": \"$SUPPLIER_ID\",
+  \"placeOfSupply\": \"27\", \"reference\": \"NF/2025/9002\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"X\", \"quantity\": \"1\", \"rate\": \"1\", \"gstRate\": \"0\", \"ledgerAccountId\": \"$SALES_ID\"}],
+  \"post\": true}")"
+AOPT=$(api GET /assets/options)
+check "GST you cannot claim joins the cost"   '590000.0000'  "$(json "$AOPT" 'd.billLines.find(l => l.description === "Office car").cost')"
+check "GST you can claim does not"            '60000.0000'   "$(json "$AOPT" 'd.billLines.find(l => l.description === "Accounts laptop").cost')"
+ALINE=$(json "$AOPT" 'd.billLines.find(l => l.description === "Accounts laptop").id')
+LAPTOP=$(api POST /assets "{\"name\": \"Accounts laptop\", \"category\": \"computers\", \"acquiredOn\": \"2025-07-01\", \"putToUseOn\": \"2025-07-01\", \"cost\": \"60000\", \"source\": {\"kind\": \"bill\", \"lineId\": \"$ALINE\"}}")
+check "the asset is added from the bill"      '"code":"FA-0001"'   "$LAPTOP"
+LAPTOP_ID=$(json "$LAPTOP" 'd.id')
+check "a missing name is refused"             '422'  "$(status POST /assets '{"name": "", "category": "computers"}')"
+check "the car is still waiting to be added"  '1'    "$(json "$(api GET /assets)" 'd.waiting')"
+check "its yearly figures are worked out"     '"schedule":[{'  "$(api GET "/assets/$LAPTOP_ID")"
+
+# 57,000 over three years, for 274 of 365 days: 14,263.01.
+check "depreciation can be previewed"         '14263.0100'  "$(json "$(api GET '/assets/depreciation/preview?to=2026-03-31')" 'd.total')"
+DRUN=$(api POST /assets/depreciation '{"to": "2026-03-31"}')
+check "and posts on its own series"           'DP/25-26/'   "$DRUN"
+check "but not twice for the same period"     'already charged' "$(api POST /assets/depreciation '{"to": "2026-03-31"}')"
+check "it reaches the profit and loss"        'Depreciation'  "$(api GET '/reports/profit-and-loss?from=2025-04-01&to=2026-03-31')"
+check "the tax figure sits beside the books"  '24000.0000'  "$(json "$(api GET '/assets/tax?year=2025')" 'd.tax')"
+check "the report says the car is missing"    '590000.00 more'  "$(api GET '/reports/fixed-assets?to=2026-03-31')"
+check "the income-tax report runs"            'Plant and machinery'  "$(api GET '/reports/tax-depreciation?to=2026-03-31')"
+
+SOLD=$(api POST "/assets/$LAPTOP_ID/dispose" "{\"on\": \"2026-03-31\", \"value\": \"50000\", \"proceeds\": {\"kind\": \"account\", \"accountId\": \"$BANK_ID\"}}")
+check "selling it gives a profit"             '4263.0100'   "$(json "$SOLD" 'd.gain')"
+check "a charge under a sale stays put"       'Undo the sale first'  "$(api POST "/assets/depreciation/$(json "$DRUN" 'd.id')/undo")"
+check "the sale can be undone"                'JV/25-26/'   "$(api POST "/assets/$LAPTOP_ID/undo-disposal")"
+check "and then the charge"                   'DP/25-26/'   "$(api POST "/assets/depreciation/$(json "$DRUN" 'd.id')/undo")"
+check "the balance sheet still balances"      'true'        "$(json "$(api GET '/reports/balance-sheet?to=2026-06-30')" 'd.summary.balanced')"
+echo
+
+# --- GST returns -------------------------------------------------------------
+# July 2025 already holds the asset bill: 10,800 of credit, and 90,000 the law
+# blocks on the car. One sale beside it makes both forms worth reading.
+echo "GST returns"
+RINV=$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-20\", \"partyId\": \"$PARTY_ID\", \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Cloth\", \"hsnCode\": \"5208\", \"uqc\": \"MTR\", \"quantity\": \"10\", \"rate\": \"1000\", \"gstRate\": \"5\"}],
+  \"post\": true}")
+check "a July sale posts"                     '"status":"posted"'  "$RINV"
+RET=$(api GET '/returns/gst?month=2025-07')
+check "the month is worked out"               'July 2025'     "$(json "$RET" 'd.period.label')"
+check "the sale is in table 4"                '10000.0000'    "$(json "$RET" 'd.gstr1.find(t => t.id === "b2b").rows.at(-1).taxable')"
+check "blocked credit is claimed, then reversed" '"cgst":"45000.0000"' "$(json "$RET" 'JSON.stringify(d.gstr3b.tables.find(t => t.id === "4").rows[2])')"
+check "a table downloads as CSV"              'HSN or SAC'    "$(api GET '/returns/gst/gstr1/hsn-b2b.csv?month=2025-07')"
+check "a month that is not one is refused"    '422'           "$(status GET '/returns/gst?month=2025-13')"
+check "the period can be closed"              '"id"'          "$(api POST /returns/closed-periods '{"from": "2025-07-01", "to": "2025-07-31"}')"
+check "after which nothing posts into it"     '2025-07-21 is closed'  "$(api POST /invoices "{
+  \"financialYearId\": \"$FY_ID\", \"voucherDate\": \"2025-07-21\", \"partyId\": \"$PARTY_ID\", \"placeOfSupply\": \"27\",
+  \"lines\": [{\"lineNo\": 1, \"description\": \"Late\", \"quantity\": \"1\", \"rate\": \"1\", \"gstRate\": \"5\"}], \"post\": true}")"
+RCLOSED=$(json "$(api GET '/returns/gst?month=2025-07')" 'd.closed.id')
+check "reopening needs a reason"              'Say why'       "$(api POST "/returns/closed-periods/$RCLOSED/reopen" '{"reason": ""}')"
+check "and then opens it"                     '"id"'          "$(api POST "/returns/closed-periods/$RCLOSED/reopen" '{"reason": "Missed a bill"}')"
+RREG=$(json "$RET" 'd.registration.id')
+check "a GSTIN can file quarterly"            'qrmp'          "$(api PATCH "/companies/$COMPANY_ID/gst-registrations/$RREG" '{"filingFrequency": "qrmp"}')"
+check "and the return covers the quarter"     'July to September 2025' "$(json "$(api GET '/returns/gst?month=2025-08')" 'd.period.label')"
 echo
 
 # --- session -----------------------------------------------------------------

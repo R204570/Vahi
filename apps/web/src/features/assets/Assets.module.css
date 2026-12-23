@@ -1,0 +1,113 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--section-gap); align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.stack { display: grid; gap: var(--section-gap); min-width: 0; }
+.stack > * { min-width: 0; }
+
+/* ---- the figures across the top ------------------------------------------- */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-7) var(--space-10);
+  margin-bottom: var(--section-gap);
+  padding: var(--space-7) 0;
+  border-top: var(--border-hairline) solid var(--rule);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+.figures dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-3);
+  margin-bottom: var(--space-3);
+}
+.figures dd { margin: 0; font-size: var(--text-16); color: var(--ink); }
+
+/* ---- a panel's own heading ------------------------------------------------- */
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-7); flex-wrap: wrap; }
+.title { font-size: var(--text-14); font-weight: var(--weight-semibold); margin: 0; }
+.lead {
+  margin: var(--space-3) 0 var(--space-7);
+  font-size: var(--text-12-5);
+  line-height: var(--leading-relaxed);
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+.lead:last-child { margin-bottom: 0; }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--field-gap); }
+.wide { grid-column: 1 / -1; }
+.actions { display: flex; gap: var(--space-4); flex-wrap: wrap; margin-top: var(--space-7); }
+.inline { display: flex; align-items: flex-end; gap: var(--space-6); flex-wrap: wrap; }
+.inline > :first-child { flex: 0 1 220px; }
+
+/* ---- how it was bought ----------------------------------------------------- */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-5); margin: 0; padding: 0; border: none; }
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  border: var(--border-hairline) solid var(--rule);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+.choice:hover { border-color: var(--rule-strong); }
+.choice:has(input:checked) { border-color: var(--rule-focus); background: var(--surface-2); }
+.choice input { accent-color: var(--action); }
+.choice strong { font-size: var(--text-13); font-weight: var(--weight-medium); }
+.choice span { grid-column: 2; font-size: var(--text-12); line-height: var(--leading-snug); color: var(--ink-2); }
+
+/* ---- facts and side figures ------------------------------------------------ */
+.facts { display: grid; gap: var(--space-5); width: 100%; margin: 0; }
+.title + .facts { margin-top: var(--space-6); }
+.facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-7); font-size: var(--text-12-5); }
+.facts dt { color: var(--ink-2); }
+.facts dd { margin: 0; text-align: right; color: var(--ink); }
+
+.side { display: grid; gap: var(--space-7); position: sticky; top: calc(52px + var(--space-7)); }
+@media (max-width: 1100px) { .side { position: static; } }
+
+.note { margin: 0; font-size: var(--text-12); line-height: var(--leading-relaxed); color: var(--ink-2); }
+.note + .note { margin-top: var(--space-5); }
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  flex-wrap: wrap;
+  margin-bottom: var(--section-gap);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  font-size: var(--text-12-5);
+  color: var(--ink);
+}
+.notice p { margin: 0; }
+
+.error {
+  margin: var(--space-7) 0 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--neg-soft);
+  font-size: var(--text-12-5);
+  color: var(--neg);
+}
+.status { display: flex; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-7); }
+.empty { padding: var(--space-10) var(--space-8); font-size: var(--text-13); color: var(--ink-2); }
+/* Between a phone's cards and a full desk, the two least-read columns go. */
+@media screen and (min-width: 641px) and (max-width: 1100px) {
+  .list [data-column='code'], .list [data-column='bought'] { display: none; }
+}
+.pad { padding: var(--space-7) var(--space-8); }
+.undone { color: var(--ink-3); }
+.sub { display: block; font-size: var(--text-11); color: var(--ink-3); }
+
+@media screen and (max-width: 640px) {
+  .actions > *, .inline > * { flex: 1 1 auto; }
+  .inline > :first-child { flex: 1 1 100%; }
+}

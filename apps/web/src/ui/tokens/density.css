@@ -16,17 +16,20 @@
   --row-h: 36px;
   --pad-cell: 10px;
   --control-h: 30px;
+  --control-h-sm: 26px;
   --control-pad-x: 10px;
   --section-gap: var(--space-7);
   --field-gap: var(--space-4);
   --text-body: var(--text-12-5);
   --text-table: var(--text-12);
+  --text-input: var(--text-12-5);
 }
 
 [data-density='comfortable'] {
   --row-h: 44px;
   --pad-cell: 14px;
   --control-h: 36px;
+  --control-h-sm: 30px;
   --control-pad-x: 14px;
   --section-gap: var(--space-10);
   --field-gap: var(--space-6);
@@ -38,6 +41,7 @@
   --row-h: 52px;
   --pad-cell: 18px;
   --control-h: 42px;
+  --control-h-sm: 36px;
   --control-pad-x: 18px;
   --section-gap: var(--space-12);
   --field-gap: var(--space-8);
@@ -51,18 +55,36 @@
    preference — WCAG 2.5.8 asks for 24px minimum and 44px is the humane answer.
    --------------------------------------------------------------------------- */
 @media (pointer: coarse) {
-  :root {
+  /* `[data-density]` as well as `:root`: a page skin sets its density on a
+     descendant, which would otherwise win and hand a thumb a 30px button. */
+  :root,
+  [data-density] {
     --row-h: 44px;
     --control-h: 44px;
+    --control-h-sm: 40px;
     --pad-cell: 14px;
+    --text-body: var(--text-14);
+    --text-table: var(--text-14);
+    /* Below 16px, iOS zooms the whole page in when a field takes focus and
+       does not zoom back out. */
+    --text-input: var(--text-16);
   }
 }
 
-/* Respect a user who has asked for less motion. */
+/* Respect a user who has asked for less motion: nothing travels, and what is
+   left is a short fade. Phones switch this on by themselves in battery saver,
+   so it has to be a finished design and not an off switch. */
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --rise: 0px;
+    --rise-sm: 0px;
+    --stagger: 0ms;
+    --stagger-sm: 0ms;
+    --duration-slide: 0ms;
     --duration-instant: 0ms;
-    --duration-fast: 0ms;
-    --duration-normal: 0ms;
+    --duration-fast: 120ms;
+    --duration-normal: 200ms;
+    --duration-slow: 240ms;
+    --duration-enter: 240ms;
   }
 }

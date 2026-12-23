@@ -42,9 +42,10 @@ export function PartyList() {
 
   const columns: readonly Column<PartyRow>[] = [
     { key: 'code', header: 'Code', width: '10ch', render: (r) => <span data-numeric>{r.code}</span> },
-    { key: 'name', header: 'Name', render: (r) => r.name },
+    { key: 'name', slot: 'title', header: 'Name', render: (r) => r.name },
     {
       key: 'gstin',
+      slot: 'subtitle',
       header: 'GSTIN',
       width: '20ch',
       render: (r) =>
@@ -58,6 +59,7 @@ export function PartyList() {
     },
     {
       key: 'role',
+      slot: 'aside',
       header: 'Role',
       width: '12ch',
       render: (r) => <Badge tone={r.role === 'supplier' ? 'accent' : 'neutral'}>{r.role}</Badge>,

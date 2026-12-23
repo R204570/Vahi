@@ -34,7 +34,7 @@ export function SecuritySettings() {
   const { context } = useSession();
 
   return (
-    <div className={styles.sections}>
+    <div className={styles.sections} data-enter>
       <TwoFactor enabled={context?.user.mfaEnabled ?? false} onChange={() => queryClient.invalidateQueries({ queryKey: ['auth', 'context'] })} />
       <ChangePassword />
       <Devices keys={keys} />

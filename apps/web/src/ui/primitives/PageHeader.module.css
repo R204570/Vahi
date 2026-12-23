@@ -35,4 +35,13 @@
   margin-top: var(--space-3);
 }
 
-.actions { display: flex; align-items: center; gap: var(--space-4); }
+.actions { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+
+/* On a phone the actions take the full width, where a thumb can find them. */
+@media screen and (max-width: 640px) {
+  .head { margin-bottom: var(--space-8); gap: var(--space-7); }
+  .title { font-size: var(--text-26); overflow-wrap: anywhere; }
+  .actions { width: 100%; }
+  .actions > * { flex: 1 1 auto; }
+  .actions > a > button { width: 100%; }
+}

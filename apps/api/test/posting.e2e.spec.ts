@@ -357,7 +357,7 @@ describe('posting an invoice', () => {
 
     await expect(
       scoped((tx) => engine.post(tx, { draft: draft({ voucherDate: '2025-07-10' }), actorId })),
-    ).rejects.toThrow(/locked/i);
+    ).rejects.toThrow(/2025-07-10 is closed/);
   });
 });
 

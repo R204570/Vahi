@@ -1,5 +1,6 @@
 import type { FeatureRegistration } from '../../app/registry.ts';
 import { Icons } from '../../ui/primitives/Icon.tsx';
+import { PurchaseDetail } from './PurchaseDetail.tsx';
 import { PurchaseEditor } from './PurchaseEditor.tsx';
 import { PurchaseList } from './PurchaseList.tsx';
 import { purchaseNewSkin, purchasesSkin } from './skin/purchases.skin.ts';
@@ -17,6 +18,13 @@ export const register: FeatureRegistration = (r) => {
       page: 'purchase-new',
       component: PurchaseEditor,
       permission: 'purchase:create',
+    },
+    // After /new, so the literal segment is not swallowed by the parameter.
+    {
+      path: '/app/purchases/$id',
+      page: 'purchase-detail',
+      component: PurchaseDetail,
+      permission: 'purchase:read',
     },
   );
 

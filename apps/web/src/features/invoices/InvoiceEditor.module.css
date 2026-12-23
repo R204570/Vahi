@@ -28,6 +28,51 @@
 }
 .lines tbody tr:last-child td { border-bottom: none; }
 
+/* On a phone each line is a small form: description across, then the figures
+   three to a row, each named, because the column headings are gone. */
+@media screen and (max-width: 640px) {
+  .linesScroll { overflow: visible; }
+  .lines, .lines tbody { display: block; }
+  .lines thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lines tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-7) var(--space-8);
+    border-bottom: var(--border-hairline) solid var(--rule);
+  }
+  .lines tbody tr:last-child { border-bottom: none; }
+  .lines tbody td { display: block; width: auto; min-width: 0; padding: 0; border: none; }
+  .lines tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-10);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+    color: var(--ink-3);
+    text-align: left;
+  }
+  .lines tbody td[data-label='Description'] { grid-column: 1 / -1; }
+  .lines tbody td.colNo { grid-area: 1 / 1 / auto / span 2; align-self: center; text-align: left; }
+  .lines tbody td.colNo::before { content: 'Line '; }
+  .lines tbody td.colAction { grid-area: 1 / 3; justify-self: end; }
+  .lines tbody td.colAmount { text-align: left; }
+  .lines tbody td.colAmount > * { display: block; line-height: var(--row-h); }
+  .lines tbody td.hiddenCell { display: none; }
+
+  /* No hover on a phone to reveal where a field is, so it is drawn. */
+  .lines tbody td input, .lines tbody td select { border-color: var(--rule); }
+  .lines tbody td input:focus, .lines tbody td select:focus { border-color: var(--rule-focus); }
+}
+
 /* Cells are inputs with no chrome until focused — the grid should read as a
    table you can type into, not as a form made of boxes. */
 .cell, .cellMono, .cellNum, .cellSelect {
@@ -40,6 +85,10 @@
   font-size: var(--text-table);
   color: var(--ink);
   outline: none;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+@media (pointer: coarse) {
+  .cell, .cellMono, .cellNum, .cellSelect { font-size: var(--text-input); }
 }
 .cell:hover, .cellMono:hover, .cellNum:hover, .cellSelect:hover { border-color: var(--rule); }
 .cell:focus, .cellMono:focus, .cellNum:focus, .cellSelect:focus {
@@ -50,7 +99,46 @@
 
 .cellMono, .cellNum { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .cellNum { text-align: right; }
-.cellSelect { font-family: var(--font-mono); cursor: pointer; }
+/* Wide enough for "0.25%" beside the arrow; the column alone squeezed it to "1". */
+.cellSelect { min-width: 11ch; font-family: var(--font-mono); cursor: pointer; }
+
+/* What a bill line was for, under its description: it belongs to the words, and
+   a column of its own squeezed them to nothing. */
+.booking { display: flex; align-items: center; gap: var(--space-6); padding-bottom: var(--space-4); }
+.cellAccount {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 24ch;
+  height: var(--control-h-sm);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0 var(--space-4);
+  font-size: var(--text-11);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.cellAccount:hover { border-color: var(--rule); }
+.cellAccount:focus { border-color: var(--rule-focus); }
+@media (pointer: coarse) { .cellAccount { font-size: var(--text-input); } }
+
+.claim {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  font-size: var(--text-11);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.claim input { accent-color: var(--action); }
+@media screen and (max-width: 640px) {
+  .booking { padding: var(--space-4) 0 0; }
+  .cellAccount { max-width: none; height: var(--row-h); }
+  .claim { font-size: var(--text-12-5); }
+}
+.footNote { font-size: var(--text-11); color: var(--ink-2); }
 
 .colNo { width: 3ch; color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-10-5); text-align: center; }
 .colHsn { width: 12ch; }
@@ -59,6 +147,7 @@
 .colDisc { width: 9ch; }
 .colGst { width: 10ch; }
 .colAmount { width: 14ch; text-align: right; font-family: var(--font-mono); padding-right: var(--space-5); }
+.lines thead th.colQty, .lines thead th.colRate, .lines thead th.colAmount { text-align: right; }
 .colAction { width: var(--control-h); }
 .hiddenCell { width: 0; padding: 0; border: none; }
 
@@ -70,6 +159,7 @@
   border-top: var(--border-hairline) solid var(--rule);
 }
 .hint { font-family: var(--font-mono); font-size: var(--text-10); color: var(--ink-3); }
+@media (pointer: coarse) { .hint { display: none; } }
 
 /* ---- totals --------------------------------------------------------------- */
 .side { display: grid; gap: var(--space-7); position: sticky; top: calc(52px + var(--space-7)); }
@@ -111,7 +201,9 @@
   gap: var(--space-6);
   padding-top: var(--space-3);
 }
-.grand > span {
+/* The label only. `> span` alone also matched the Money beside it, which printed
+   the total as the smallest figure on the page. */
+.grand > span:first-child {
   font-family: var(--font-mono);
   font-size: var(--text-10);
   text-transform: uppercase;

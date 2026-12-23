@@ -1,3 +1,4 @@
+import { Money } from '@vahi/contracts';
 import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { TenantDb } from '../../../kernel/db/tenant-db.service.js';
@@ -10,8 +11,10 @@ import { AllocationService } from '../application/allocation.service.js';
 
 const money = z.string().regex(/^\d+(\.\d{1,4})?$/, 'Enter an amount like 1500 or 1500.50');
 
+const settlementKind = z.enum(['receipt', 'payment']);
+
 const createReceiptSchema = z.object({
-  kind: z.enum(['receipt', 'payment']).default('receipt'),
+  kind: settlementKind.default('receipt'),
   financialYearId: z.string().uuid(),
   voucherDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partyId: z.string().uuid(),
@@ -41,12 +44,13 @@ export class PaymentController {
   @RequirePermission('payment:read')
   async list(@Query() query: Record<string, string>) {
     const principal = this.principal();
+    const only = settlementKind.optional().parse(query.kind);
 
     return this.db.withCompany(principal, async (tx) => {
       const rows = await tx.voucher.findMany({
         where: {
           companyId: principal.companyId!,
-          kind: { in: ['receipt', 'payment', 'contra'] },
+          kind: only ?? { in: ['receipt', 'payment', 'contra'] },
         },
         orderBy: [{ voucherDate: 'desc' }, { id: 'desc' }],
         take: Math.min(Number(query.limit ?? 50), 200),
@@ -66,7 +70,7 @@ export class PaymentController {
       return {
         items: rows.map((v) => {
           const total = v.grandTotal.toString();
-          const applied = v.settlements.reduce((sum, a) => sum + Number(a.amount), 0);
+          const applied = Money.sum(v.settlements.map((a) => Money.of(a.amount.toString())));
           return {
             id: v.id,
             number: v.number,
@@ -76,7 +80,7 @@ export class PaymentController {
             reference: v.reference,
             amount: total,
             // Money on account: received, not yet attributed to an invoice.
-            unapplied: (Number(total) - applied).toFixed(4),
+            unapplied: Money.of(total).minus(applied).toString(),
             party: v.party,
           };
         }),
@@ -91,11 +95,19 @@ export class PaymentController {
    * against. Oldest first because that is how money is actually applied, and
    * because an ageing profile that let June be paid before April would not
    * match the cash.
+   *
+   * `kind` narrows it to what that money can clear: a party who is both a
+   * customer and a supplier has documents on both sides.
    */
   @Get('outstanding/:partyId')
   @RequirePermission('payment:read')
-  async outstanding(@Param('partyId') partyId: string, @Query('asOf') asOf?: string) {
+  async outstanding(
+    @Param('partyId') partyId: string,
+    @Query('asOf') asOf?: string,
+    @Query('kind') kind?: string,
+  ) {
     const principal = this.principal();
+    const settledBy = settlementKind.optional().parse(kind);
 
     return this.db.withCompany(principal, async (tx) => {
       const documents = await this.allocations.outstandingFor(
@@ -103,9 +115,10 @@ export class PaymentController {
         principal.companyId!,
         partyId,
         asOf,
+        settledBy,
       );
-      const total = documents.reduce((sum, d) => sum + Number(d.outstanding), 0);
-      return { documents, totalOutstanding: total.toFixed(4) };
+      const total = Money.sum(documents.map((d) => Money.of(d.outstanding)));
+      return { documents, totalOutstanding: total.toString() };
     });
   }
 

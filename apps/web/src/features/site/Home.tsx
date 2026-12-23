@@ -10,7 +10,8 @@ import styles from './Home.module.css';
  * numbering under a row lock, a database that refuses an unbalanced voucher, a
  * hash-chained audit trail. Marketing copy for an accounting product has to be
  * true in a way that most marketing copy does not: the buyer is an accountant,
- * and the first thing they will do is test it.
+ * and the first thing they will do is test it. No customer counts, partner
+ * badges or testimonials until there are real ones to quote.
  */
 export function Home() {
   return (
@@ -19,17 +20,16 @@ export function Home() {
       <section className={styles.hero}>
         <div className="site-wrap">
           <div className={styles.heroGrid}>
-            <div>
-              <span className={styles.pill}>GST Suvidha Provider partner</span>
+            <div data-enter>
+              <span className={styles.pill}>Made for Indian GST</span>
 
               <h1 className="site-h1">
                 Books that <span className="site-serif">close themselves.</span>
               </h1>
 
               <p className="site-lead">
-                Vahi runs billing, purchases, GST returns and books in one place —
-                with the double-entry discipline of a Tally file and the speed of
-                software built this decade.
+                Vahi keeps your invoices, purchase bills, payments and books in one
+                place. Every document posts to a double-entry ledger as you save it.
               </p>
 
               <div className={styles.heroActions}>
@@ -42,7 +42,7 @@ export function Home() {
               </div>
 
               <p className={styles.heroNote}>
-                No card required · Import your Tally data in one step
+                No card required
               </p>
             </div>
 
@@ -51,20 +51,21 @@ export function Home() {
         </div>
       </section>
 
-      {/* --- proof ------------------------------------------------------- */}
+      {/* --- what it does today ------------------------------------------ */}
       <section className="site-section" data-tone="paper">
         <div className="site-wrap">
-          <p className="site-eyebrow">Trusted by 4,200+ businesses and their accountants</p>
+          <p className="site-eyebrow">What you can do today</p>
           <div className={styles.stats}>
             {[
-              ['₹1,840 cr', 'invoiced through Vahi'],
-              ['2.1 M', 'documents posted'],
-              ['99.98%', 'IRN success rate'],
-              ['11 min', 'median GSTR-1 preparation'],
+              ['Sales', 'GST invoices, with CGST, SGST and IGST worked out for you'],
+              ['Purchases', 'Supplier bills, with the input credit booked'],
+              ['Payments', 'Money in and out, matched to the bills it settles'],
+              ['Assets', 'What you own, with its depreciation for your books and for income tax'],
+              ['Reports', 'Trial balance, profit and loss, balance sheet, ageing'],
             ].map(([value, label]) => (
-              <div key={label}>
-                <div className={styles.statValue}>{value}</div>
-                <div className={styles.statLabel}>{label}</div>
+              <div key={value}>
+                <h2 className={styles.statValue}>{value}</h2>
+                <p className={styles.statLabel}>{label}</p>
               </div>
             ))}
           </div>
@@ -97,22 +98,22 @@ export function Home() {
               believes it wrote.
             </Claim>
 
-            <Claim title="Posted documents are final">
+            <Claim title="Posted entries are final">
               Update and delete are revoked on journal lines at the database
-              level. A correction is a reversal or an amendment, and the original
-              stays queryable — because your customer's copy of that invoice did
-              not change when you changed your mind.
+              level. Your customer's copy of an invoice does not change, so
+              neither does the entry behind it.
             </Claim>
 
-            <Claim title="Filed periods stay filed">
-              Once GSTR-3B is filed for a month, posting into it is refused by
-              the database, not by a check somebody might forget to write.
+            <Claim title="GSTINs are checked before they are saved">
+              The check digit is verified as you add a customer or supplier, so a
+              mistyped number is caught at your desk and not in a mismatched
+              return.
             </Claim>
 
-            <Claim title="An audit trail nobody can edit">
-              Every change is hash-chained to the one before it. Altering a
-              record breaks the chain, and the nightly verification notices. No
-              role can edit it — including ours.
+            <Claim title="An audit trail the app cannot rewrite">
+              Every change is hash-chained to the one before it, so altering a
+              record breaks the chain. The application itself has no permission to
+              edit or delete one.
             </Claim>
 
             <Claim title="One tenant cannot see another">
@@ -127,32 +128,15 @@ export function Home() {
       {/* --- for accountants --------------------------------------------- */}
       <section className="site-section" data-tone="navy">
         <div className="site-wrap">
-          <div className={styles.splitQuote}>
-            <div>
-              <p className="site-eyebrow">Built for the people who actually file</p>
-              <h2 className="site-h2" style={{ marginTop: 'var(--space-6)' }}>
-                Keyboard-first, because you are not browsing — you are working.
-              </h2>
-              <p className="site-muted" style={{ marginTop: 'var(--space-7)', maxWidth: '52ch' }}>
-                Every screen has a shortcut. Every figure is tabular. Invoice
-                entry never leaves the keyboard. Density is a setting, so the
-                same product suits a proprietor with forty invoices a month and a
-                practice reconciling four hundred a day.
-              </p>
-            </div>
-
-            <blockquote className={styles.quote}>
-              <p>
-                We moved eleven years of Tally data in an afternoon. What sold
-                me was that it refused an entry I had made wrong — with a message
-                telling me which side was short and by how much.
-              </p>
-              <footer>
-                <span className={styles.quoteWho}>CA S. Iyer</span>
-                <span className={styles.quoteWhere}>Iyer &amp; Associates, Bengaluru · 340 clients</span>
-              </footer>
-            </blockquote>
-          </div>
+          <p className="site-eyebrow">Built for the people who do the entry</p>
+          <h2 className="site-h2" style={{ marginTop: 'var(--space-6)' }}>
+            You are not browsing. You are working.
+          </h2>
+          <p className="site-muted" style={{ marginTop: 'var(--space-7)', maxWidth: '62ch' }}>
+            Pick items with the arrow keys and press Enter on the last line to add
+            another. Figures line up in columns, so a wrong one stands out. On a
+            phone the same lists become cards you can tap.
+          </p>
         </div>
       </section>
 
@@ -190,16 +174,16 @@ function Claim({ title, children }: { readonly title: string; readonly children:
 }
 
 /**
- * A still of the product. Drawn in markup rather than shipped as a screenshot:
- * it stays legible at any width, it never goes stale when the UI changes, and
- * it costs nothing to load.
+ * A still of the product, labelled as sample data. Drawn in markup rather than
+ * shipped as a screenshot: it stays legible at any width and costs nothing to
+ * load. It shows only figures the dashboard and the invoice list really have.
  */
 function ProductShot() {
   const rows: ReadonlyArray<readonly [string, string, string, string]> = [
-    ['AT/25-26/0041', 'Sunrise Garments', 'Paid', '1,24,860.00'],
-    ['AT/25-26/0040', 'Meridian Textiles', 'Overdue 6d', '84,300.00'],
-    ['AT/25-26/0039', 'Kavya Enterprises', 'Sent', '2,11,540.00'],
-    ['AT/25-26/0038', 'Nandi Fabrics', 'Paid', '46,120.00'],
+    ['AT/25-26/0041', 'Sunrise Garments', 'Posted', '1,24,860.00'],
+    ['AT/25-26/0040', 'Meridian Textiles', 'Posted', '84,300.00'],
+    ['AT/25-26/0039', 'Kavya Enterprises', 'Posted', '2,11,540.00'],
+    ['AT/25-26/0038', 'Nandi Fabrics', 'Posted', '46,120.00'],
   ];
 
   return (
@@ -208,14 +192,14 @@ function ProductShot() {
         <i />
         <i />
         <i />
-        <span>vahi.in / books / invoices</span>
+        <span>Invoices · sample data</span>
       </div>
 
       <div className={styles.shotKpis}>
         {[
-          ['Outstanding', '₹ 4,66,820'],
-          ['This month', '₹ 12,84,400'],
-          ['GSTR-1 due', '11 days'],
+          ['Sales this year', '₹ 4,66,820'],
+          ['Tax collected', '₹ 22,229'],
+          ['Documents posted', '4'],
         ].map(([label, value]) => (
           <div key={label}>
             <div className={styles.shotKpiLabel}>{label}</div>
@@ -233,9 +217,7 @@ function ProductShot() {
               <td>
                 <span
                   className={styles.shotStatus}
-                  data-tone={
-                    status.startsWith('Overdue') ? 'neg' : status === 'Paid' ? 'pos' : 'dim'
-                  }
+                  data-tone="pos"
                 >
                   {status}
                 </span>

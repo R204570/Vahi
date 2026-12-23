@@ -76,6 +76,18 @@ export const Icons = {
       <path d="M2 5l6 3.2L14 5M8 8.2V14" />
     </Svg>
   ),
+  asset: (p: IconProps) => (
+    <Svg {...p}>
+      <rect x="2.5" y="3" width="11" height="7" rx="1" />
+      <path d="M1 13h14M6.5 10v3M9.5 10v3" />
+    </Svg>
+  ),
+  returns: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M3 1.5h7l3 3v10H3z" />
+      <path d="M5.5 9.2l1.8 1.8 3.4-3.8" />
+    </Svg>
+  ),
   reports: (p: IconProps) => (
     <Svg {...p}>
       <path d="M2 14V8M6 14V3.5M10 14v-4M14 14V6" />
@@ -97,6 +109,11 @@ export const Icons = {
     <Svg {...p}>
       <circle cx="7" cy="7" r="4.5" />
       <path d="m10.4 10.4 3.1 3.1" />
+    </Svg>
+  ),
+  menu: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M2 4h12M2 8h12M2 12h12" />
     </Svg>
   ),
   plus: (p: IconProps) => (
